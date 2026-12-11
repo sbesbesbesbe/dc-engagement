@@ -73,7 +73,7 @@ export default function Stage1({ onDone }: { onDone: (a: Stage1Answers) => void 
   return (
     <div className="card">
       <div className="progress" aria-hidden>
-        <div style={{ width: `${progress}%` }} />
+        <div style={{ ["--p" as string]: progress / 100 }} />
       </div>
 
       {step.kind === "group" && (

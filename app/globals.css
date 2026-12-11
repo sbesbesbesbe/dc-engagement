@@ -37,7 +37,7 @@ button { font: inherit; cursor: pointer; }
 .link { background: none; border: 0; color: var(--accent); padding: 4px 0; text-decoration: underline; }
 
 .progress { height: 4px; background: var(--line); border-radius: 2px; margin: -8px 0 20px; overflow: hidden; }
-.progress div { height: 100%; background: var(--accent); transition: width 0.3s; }
+.progress div { height: 100%; width: 100% !important; background: var(--accent); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 0.3s; }
 
 .q { border: 0; padding: 0; margin: 0 0 22px; }
 .q legend { font-weight: 600; margin-bottom: 8px; }
@@ -62,7 +62,7 @@ button { font: inherit; cursor: pointer; }
 
 /* Trade-offs */
 .trade { display: grid; gap: 10px; margin-bottom: 16px; }
-.stmt { border-left: 4px solid var(--accent); background: #f4f7f9; padding: 12px 14px; border-radius: 0 8px 8px 0; }
+.stmt { border: 1px solid var(--line); background: #f4f7f9; padding: 12px 14px; border-radius: 8px; }
 .stmt span { display: block; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 .scale { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .scale .opt { justify-content: center; }
@@ -89,11 +89,12 @@ button { font: inherit; cursor: pointer; }
 .tag.on.tag-reassures { background: var(--reassures); border-color: var(--reassures); color: #fff; }
 .tag-ask { border-style: dashed; }
 .hl { list-style: none; padding: 0; margin: 10px 0 0; font-size: 0.9rem; }
-.hl li { padding: 4px 10px; border-left: 3px solid var(--line); margin-bottom: 4px; }
-.hl li.tag-trust { border-color: var(--trust); }
-.hl li.tag-distrust { border-color: var(--distrust); }
-.hl li.tag-worries { border-color: var(--worries); }
-.hl li.tag-reassures { border-color: var(--reassures); }
+.hl li { padding: 4px 0 4px 18px; margin-bottom: 4px; position: relative; }
+.hl li::before { content: ""; position: absolute; left: 4px; top: 0.75em; width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.hl li.tag-trust::before { background: var(--trust); }
+.hl li.tag-distrust::before { background: var(--distrust); }
+.hl li.tag-worries::before { background: var(--worries); }
+.hl li.tag-reassures::before { background: var(--reassures); }
 .hl em { color: var(--muted); font-style: normal; font-size: 0.8rem; margin-left: 6px; }
 .ask { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 10px; background: #fbfbfa; }
 .ask textarea { width: 100%; font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 8px; resize: vertical; }

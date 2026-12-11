@@ -1,1 +1,1 @@
-{"version":1,"sessions":{"b694c7ee-5c7f-5e87-9b7d-70b38b9dd35e":{"updatedAt":1796984847116,"files":{"/home/claude/dc-engagement/app/globals.css":{"editCount":1,"findings":[],"stopBaseline":{"version":1,"engine":"0.1.5","counts":{}},"cleanAcked":true}}}}}
+{"version":1,"sessions":{"b694c7ee-5c7f-5e87-9b7d-70b38b9dd35e":{"updatedAt":1796985054815,"files":{"/home/claude/dc-engagement/app/globals.css":{"editCount":1,"findings":["side-tab:65","side-tab:92","layout-transition:40"],"stopBaseline":{"version":1,"engine":"0.1.5","counts":{}},"cleanAcked":true}},"footerShown":true}}}
