@@ -7,6 +7,7 @@ import Stage3 from "./Stage3";
 import { Stage1Answers, Signals, Stage2Summary, buildBrief, computeSignals, pickIntro, tailorBlocks } from "@/lib/profile";
 import { initTracker, track, flush } from "@/lib/track";
 import { Block } from "@/lib/plan";
+import { VOICE_ON } from "./Stage3";
 
 type S = "intro" | "s1" | "s2" | "s3" | "done";
 
@@ -71,11 +72,10 @@ export default function Flow() {
           <h1>Your views on a proposed data center in Pointe Coupee</h1>
           <p>
             This study has three short parts and takes about 10 minutes. First, some questions about you and your views. Then you&apos;ll read
-            a proposal and tell us what you make of it. Finally, a short spoken conversation about the plan with an AI that plays the developer.
+            a proposal and tell us what you make of it. Finally, a short {VOICE_ON ? "spoken" : "chat"} conversation about the plan with an AI that plays the developer.
           </p>
           <p className="muted">
-            Your answers are anonymous and used for research only. The proposal is hypothetical. The last part uses your microphone if you
-            agree; you can type instead.
+            Your answers are anonymous and used for research only. The proposal is hypothetical. {VOICE_ON ? "The last part uses your microphone if you agree; you can type instead." : ""}
           </p>
           <button
             className="primary big"

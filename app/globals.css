@@ -129,3 +129,16 @@ button { font: inherit; cursor: pointer; }
   .card { padding: 18px; }
   .plan-hero h1 { font-size: 1.5rem; }
 }
+
+/* Chat window */
+.chat { height: 380px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; padding: 14px; background: #f7f8f8; display: flex; flex-direction: column; gap: 10px; }
+.bubble { max-width: 80%; padding: 9px 13px; border-radius: 14px; line-height: 1.45; }
+.bubble.agent { align-self: flex-start; background: #fff; border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+.bubble.user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+.bubble .who { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 2px; }
+.bubble.typing { display: flex; gap: 4px; padding: 12px 14px; }
+.bubble.typing span { width: 6px; height: 6px; border-radius: 50%; background: #9aa3a8; animation: blink 1.2s infinite; }
+.bubble.typing span:nth-child(2) { animation-delay: 0.2s; }
+.bubble.typing span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes blink { 0%, 80%, 100% { opacity: 0.3; } 40% { opacity: 1; } }
+.chat-bar { margin-top: 10px; }

@@ -4,7 +4,7 @@ A three-stage research demo, built to run on Vercel.
 
 1. **Survey (about 5 minutes).** Demographics, a screener, 5 pictorial conjoint pairs, 9 trade-off questions and a "top worries" question.
 2. **Plan page.** A hypothetical proposal tailored to each respondent. Respondents tag sections or selected words as *trust*, *don't trust*, *worries me* or *reassures me*, and can ask questions by typing or speaking. An LLM answers in the developer's voice. Dwell time, scroll depth and expands are also logged.
-3. **Voice conversation (up to 3 minutes).** An ElevenLabs agent plays the developer's community liaison. It is briefed on everything the respondent did in stages 1 and 2 and opens with: "What worries you about this data center plan? Talk me through it." If no agent is configured, the app falls back to a text chat.
+3. **Voice conversation (up to 3 minutes).** An ElevenLabs agent plays the developer's community liaison. It is briefed on everything the respondent did in stages 1 and 2 and opens with: "What worries you about this data center plan? Talk me through it." For now it runs as a text chat window; set `NEXT_PUBLIC_STAGE3_MODE=voice` to switch to the ElevenLabs agent.
 
 Every interaction is saved as one row in a Postgres `events` table, keyed by session.
 
@@ -18,6 +18,7 @@ Every interaction is saved as one row in a Postgres `events` table, keyed by ses
 |---|---|---|
 | `ELEVENLABS_AGENT_ID` | **Your agent ID goes here.** Find it in ElevenLabs under Agents, then your agent. | For voice |
 | `ELEVENLABS_API_KEY` | Used on the server to get a signed URL. Not needed if the agent is public. | For private agents |
+| `NEXT_PUBLIC_STAGE3_MODE` | `text` (default) runs Stage 3 as a chat window. Set to `voice` to switch on the ElevenLabs agent. | No |
 | `NEXT_PUBLIC_ELEVENLABS_MODE` | `override` (default) or `variables`. See below. | No |
 | `OPENAI_API_KEY` | Answers "Ask about this" questions and runs the text fallback. | Recommended |
 | `OPENAI_MODEL` | Defaults to `gpt-5-mini`. | No |

@@ -11,6 +11,8 @@ const OPENING = "What worries you about this data center plan? Talk me through i
 // "override" (default): the app sends the whole prompt and first message to the agent.
 // "variables": the agent's own prompt is used, with {{respondent_brief}} and {{plan_facts}} filled in.
 const EL_MODE = process.env.NEXT_PUBLIC_ELEVENLABS_MODE || "override";
+// Stage 3 runs as a text chat unless NEXT_PUBLIC_STAGE3_MODE=voice is set.
+export const VOICE_ON = process.env.NEXT_PUBLIC_STAGE3_MODE === "voice";
 
 type Turn = { role: "agent" | "user"; text: string; t: number };
 
@@ -26,6 +28,12 @@ export default function Stage3({ brief, onDone }: { brief: string; onDone: () =>
   const startedAt = useRef(0);
 
   useEffect(() => {
+    track("s3", "brief", null, { brief });
+    if (!VOICE_ON) {
+      setMode("text");
+      track("s3", "mode", null, { mode: "text", reason: "voice_off" });
+      return;
+    }
     fetch("/api/signed-url")
       .then((r) => r.json())
       .then((d) => {
@@ -34,7 +42,6 @@ export default function Stage3({ brief, onDone }: { brief: string; onDone: () =>
         track("s3", "mode", null, { mode: d.mode, elMode: EL_MODE, error: d.error });
       })
       .catch(() => setMode("text"));
-    track("s3", "brief", null, { brief });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -109,6 +116,10 @@ export default function Stage3({ brief, onDone }: { brief: string; onDone: () =>
   // ----- text fallback -----
   const [input, setInput] = useState("");
   const [waiting, setWaiting] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+  }, [turns, waiting]);
   const history = useRef<{ role: "user" | "assistant"; content: string }[]>([]);
 
   async function startText() {
@@ -153,8 +164,8 @@ export default function Stage3({ brief, onDone }: { brief: string; onDone: () =>
       <p className="eyebrow">Last step</p>
       <h2>A short conversation with {DEVELOPER.spokesperson}</h2>
       <p className="muted">
-        {DEVELOPER.spokesperson} is an AI playing the developer&apos;s community liaison. They want to hear what you think of the plan.
-        The conversation lasts up to three minutes. Say whatever you really think.
+        {DEVELOPER.spokesperson} is an AI playing the developer&apos;s community liaison. They want to hear what you think of the plan.{" "}
+        {mode === "text" ? "Type your replies in the chat." : "You'll talk out loud."} It lasts up to three minutes. Say whatever you really think.
       </p>
 
       {mode === "loading" && <p>Getting ready…</p>}
@@ -190,16 +201,23 @@ export default function Stage3({ brief, onDone }: { brief: string; onDone: () =>
               </button>
             </div>
           )}
-          <div className="transcript">
-            {turns.map((t, i) => (
-              <p key={i} className={t.role}>
-                <b>{t.role === "agent" ? DEVELOPER.spokesperson.split(" ")[0] : "You"}:</b> {t.text}
-              </p>
-            ))}
-            {waiting && <p className="agent muted">…</p>}
+          <div className={mode === "text" ? "chat" : "transcript"} ref={scrollRef}>
+            {turns.map((t, i) =>
+              mode === "text" ? (
+                <div key={i} className={`bubble ${t.role}`}>
+                  {t.role === "agent" && <span className="who">{DEVELOPER.spokesperson}</span>}
+                  {t.text}
+                </div>
+              ) : (
+                <p key={i} className={t.role}>
+                  <b>{t.role === "agent" ? DEVELOPER.spokesperson.split(" ")[0] : "You"}:</b> {t.text}
+                </p>
+              )
+            )}
+            {waiting && <div className="bubble agent typing"><span /><span /><span /></div>}
           </div>
           {mode === "text" && status === "live" && (
-            <div className="ask-row">
+            <div className="ask-row chat-bar">
               <input
                 className="chat-in"
                 value={input}
