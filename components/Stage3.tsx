@@ -1,0 +1,230 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Conversation } from "@elevenlabs/client";
+import { DEVELOPER, planFactsText } from "@/lib/plan";
+import { agentInstructions } from "@/lib/profile";
+import { track, flush } from "@/lib/track";
+
+const LIMIT_S = 180;
+const OPENING = "What worries you about this data center plan? Talk me through it.";
+// "override" (default): the app sends the whole prompt and first message to the agent.
+// "variables": the agent's own prompt is used, with {{respondent_brief}} and {{plan_facts}} filled in.
+const EL_MODE = process.env.NEXT_PUBLIC_ELEVENLABS_MODE || "override";
+
+type Turn = { role: "agent" | "user"; text: string; t: number };
+
+export default function Stage3({ brief, onDone }: { brief: string; onDone: () => void }) {
+  const [mode, setMode] = useState<"loading" | "voice" | "text">("loading");
+  const [conn, setConn] = useState<{ signedUrl?: string; agentId?: string }>({});
+  const [status, setStatus] = useState<"idle" | "connecting" | "live" | "ended">("idle");
+  const [speaking, setSpeaking] = useState(false);
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [left, setLeft] = useState(LIMIT_S);
+  const [err, setErr] = useState("");
+  const convo = useRef<Awaited<ReturnType<typeof Conversation.startSession>> | null>(null);
+  const startedAt = useRef(0);
+
+  useEffect(() => {
+    fetch("/api/signed-url")
+      .then((r) => r.json())
+      .then((d) => {
+        setMode(d.mode === "voice" ? "voice" : "text");
+        setConn({ signedUrl: d.signedUrl, agentId: d.agentId });
+        track("s3", "mode", null, { mode: d.mode, elMode: EL_MODE, error: d.error });
+      })
+      .catch(() => setMode("text"));
+    track("s3", "brief", null, { brief });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (status !== "live") return;
+    const t = setInterval(() => {
+      const l = LIMIT_S - Math.floor((Date.now() - startedAt.current) / 1000);
+      setLeft(Math.max(0, l));
+      if (l <= 0) end("time_limit");
+    }, 500);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status]);
+
+  function addTurn(role: Turn["role"], text: string) {
+    const t = Date.now() - startedAt.current;
+    setTurns((x) => [...x, { role, text, t }]);
+    track("s3", "turn", role, { text, t });
+  }
+
+  async function startVoice() {
+    setErr("");
+    setStatus("connecting");
+    try {
+      await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      setErr("We need microphone access for the conversation. You can also switch to typing.");
+      setStatus("idle");
+      track("s3", "mic_denied");
+      return;
+    }
+    const full = agentInstructions(brief, planFactsText());
+    const base = conn.signedUrl ? { signedUrl: conn.signedUrl } : { agentId: conn.agentId! };
+    try {
+      startedAt.current = Date.now();
+      convo.current = await Conversation.startSession({
+        ...(base as { signedUrl: string }),
+        dynamicVariables: { respondent_brief: brief, plan_facts: planFactsText(), spokesperson: DEVELOPER.spokesperson },
+        ...(EL_MODE === "override"
+          ? { overrides: { agent: { prompt: { prompt: full }, firstMessage: `Hi, I'm ${DEVELOPER.spokesperson.split(" ")[0]}. ${OPENING}` } } }
+          : {}),
+        onConnect: ({ conversationId }) => {
+          setStatus("live");
+          track("s3", "voice_connected", conversationId, { conversationId });
+        },
+        onDisconnect: (d) => {
+          setStatus("ended");
+          track("s3", "voice_disconnected", null, { details: d });
+        },
+        onError: (message) => {
+          setErr(String(message));
+          track("s3", "voice_error", null, { message });
+        },
+        onMessage: ({ message, role }) => addTurn(role === "agent" ? "agent" : "user", message),
+        onModeChange: ({ mode }) => setSpeaking(mode === "speaking"),
+      });
+    } catch (e) {
+      setErr("Couldn't connect to the voice conversation. You can switch to typing instead.");
+      setStatus("idle");
+      track("s3", "voice_start_failed", null, { error: String(e) });
+    }
+  }
+
+  async function end(reason: string) {
+    track("s3", "conversation_end", null, { reason, conversationId: convo.current?.getId?.(), seconds: Math.round((Date.now() - startedAt.current) / 1000) });
+    try {
+      await convo.current?.endSession();
+    } catch {}
+    setStatus("ended");
+  }
+
+  // ----- text fallback -----
+  const [input, setInput] = useState("");
+  const [waiting, setWaiting] = useState(false);
+  const history = useRef<{ role: "user" | "assistant"; content: string }[]>([]);
+
+  async function startText() {
+    setStatus("live");
+    startedAt.current = Date.now();
+    const opening = `Hi, I'm ${DEVELOPER.spokesperson.split(" ")[0]}. ${OPENING}`;
+    history.current = [{ role: "assistant", content: opening }];
+    addTurn("agent", opening);
+  }
+
+  async function sendText() {
+    const text = input.trim();
+    if (!text || waiting) return;
+    setInput("");
+    addTurn("user", text);
+    history.current.push({ role: "user", content: text });
+    setWaiting(true);
+    try {
+      const r = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ brief, messages: history.current }),
+      });
+      const { reply } = await r.json();
+      history.current.push({ role: "assistant", content: reply });
+      addTurn("agent", reply);
+    } finally {
+      setWaiting(false);
+    }
+  }
+
+  function finish() {
+    track("s3", "stage3_complete", null, { turns, mode });
+    flush();
+    onDone();
+  }
+
+  const mm = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+
+  return (
+    <div className="card">
+      <p className="eyebrow">Last step</p>
+      <h2>A short conversation with {DEVELOPER.spokesperson}</h2>
+      <p className="muted">
+        {DEVELOPER.spokesperson} is an AI playing the developer&apos;s community liaison. They want to hear what you think of the plan.
+        The conversation lasts up to three minutes. Say whatever you really think.
+      </p>
+
+      {mode === "loading" && <p>Getting ready…</p>}
+
+      {status === "idle" && mode === "voice" && (
+        <div className="start">
+          <button className="primary big" onClick={startVoice}>
+            Start talking
+          </button>
+          <button className="link" onClick={() => { setMode("text"); track("s3", "switch_to_text"); }}>
+            I&apos;d rather type
+          </button>
+        </div>
+      )}
+      {status === "idle" && mode === "text" && (
+        <div className="start">
+          <button className="primary big" onClick={startText}>
+            Start the conversation
+          </button>
+        </div>
+      )}
+      {status === "connecting" && <p>Connecting…</p>}
+
+      {(status === "live" || status === "ended") && (
+        <>
+          {status === "live" && (
+            <div className="live">
+              {mode === "voice" && <span className={`orb ${speaking ? "speaking" : ""}`} aria-hidden />}
+              <span>{mode === "voice" ? (speaking ? `${DEVELOPER.spokesperson.split(" ")[0]} is speaking` : "Listening…") : "Chatting"}</span>
+              <span className="timer">{mm}</span>
+              <button className="link" onClick={() => end("user")}>
+                End conversation
+              </button>
+            </div>
+          )}
+          <div className="transcript">
+            {turns.map((t, i) => (
+              <p key={i} className={t.role}>
+                <b>{t.role === "agent" ? DEVELOPER.spokesperson.split(" ")[0] : "You"}:</b> {t.text}
+              </p>
+            ))}
+            {waiting && <p className="agent muted">…</p>}
+          </div>
+          {mode === "text" && status === "live" && (
+            <div className="ask-row">
+              <input
+                className="chat-in"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && sendText()}
+                placeholder="Type your reply"
+                autoFocus
+              />
+              <button className="primary small" onClick={sendText} disabled={waiting || !input.trim()}>
+                Send
+              </button>
+            </div>
+          )}
+        </>
+      )}
+
+      {err && <p className="error">{err}</p>}
+
+      {status === "ended" && (
+        <div className="nav">
+          <button className="primary" onClick={finish}>
+            Finish
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

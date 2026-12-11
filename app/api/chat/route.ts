@@ -1,0 +1,23 @@
+import { NextRequest, NextResponse } from "next/server";
+import { llm } from "@/lib/llm";
+import { agentInstructions } from "@/lib/profile";
+import { planFactsText } from "@/lib/plan";
+
+// Text fallback for Stage 3 when no ElevenLabs agent is configured.
+// The system prompt is built on the server; the client only sends the respondent brief.
+export async function POST(req: NextRequest) {
+  const { brief, messages } = await req.json();
+  const msgs = (Array.isArray(messages) ? messages : []).slice(-30).map((m: { role: string; content: string }) => ({
+    role: m.role === "assistant" ? ("assistant" as const) : ("user" as const),
+    content: String(m.content).slice(0, 2000),
+  }));
+  if (!msgs.length) msgs.push({ role: "user", content: "(The resident has just joined. Open the conversation.)" });
+  const instructions =
+    agentInstructions(String(brief || "").slice(0, 6000), planFactsText()) +
+    "\n\nThis conversation is by text, not voice. Keep replies short.";
+  const reply = await llm(instructions, msgs);
+  return NextResponse.json({
+    reply: reply ?? "Thanks for sharing that. Can you tell me a bit more about what worries you most?",
+    live: reply !== null,
+  });
+}
