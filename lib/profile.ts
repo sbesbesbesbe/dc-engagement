@@ -73,7 +73,7 @@ export function tailorBlocks(sig: Signals, maxBlocks = 10): { blocks: Block[]; s
     let s = b.core ? 1 : 0;
     for (const t of b.topics) {
       if (sig.concerns.includes(t)) s += 3;
-      if (t in sig.leans) s += Math.abs(sig.leans[t]); // strong views either way
+      if (t in sig.leans) s += 1.5 * Math.abs(sig.leans[t]); // a clear view either way
       if (t in sig.conjoint && sig.conjoint[t] >= 0.75) s += 1.5; // attribute clearly drove their choices
     }
     if (b.id === "developer" && sig.developerPref) s += 1;
@@ -89,7 +89,7 @@ export function tailorBlocks(sig: Signals, maxBlocks = 10): { blocks: Block[]; s
 
 export function pickIntro(sig: Signals) {
   const national = (sig.leans.china ?? 0) + (sig.leans.data_sovereignty ?? 0);
-  if (national >= 3) return { key: "national", ...INTRO_VARIANTS.national };
+  if (national >= 2) return { key: "national", ...INTRO_VARIANTS.national };
   if (sig.concerns.length >= 2) return { key: "local", ...INTRO_VARIANTS.local };
   return { key: "plain", ...INTRO_VARIANTS.plain };
 }
@@ -132,6 +132,9 @@ export type Stage2Summary = {
   questions: string[];
   highlights: { text: string; tag: string }[];
   mostTime: string[];
+  explored?: string[];
+  hardestToBelieve?: string;
+  mostWorrying?: string;
 };
 
 export function buildBrief(ans: Stage1Answers, sig: Signals, s2?: Stage2Summary) {
@@ -156,16 +159,11 @@ export function buildBrief(ans: Stage1Answers, sig: Signals, s2?: Stage2Summary)
   if (drivers.length) lines.push(`When choosing between site designs they consistently picked ${drivers.join(", ")}.`);
   if (sig.developerPref) lines.push(`They tended to choose sites built by ${sig.developerPref === "local" ? "a Louisiana company" : sig.developerPref === "foreign" ? "a foreign investor" : "a national tech company"}.`);
 
-  const strong = Object.entries(sig.leans)
-    .filter(([, v]) => Math.abs(v) === 2)
+  const views = Object.entries(sig.leans)
+    .filter(([, v]) => v !== 0)
     .map(([t, v]) => TOPIC_PHRASE[t]?.[v > 0 ? 0 : 1])
     .filter(Boolean);
-  const mild = Object.entries(sig.leans)
-    .filter(([, v]) => Math.abs(v) === 1)
-    .map(([t, v]) => TOPIC_PHRASE[t]?.[v > 0 ? 0 : 1])
-    .filter(Boolean);
-  if (strong.length) lines.push(`Strongly held views: this person ${strong.join("; ")}.`);
-  if (mild.length) lines.push(`Milder views: ${mild.join("; ")}.`);
+  if (views.length) lines.push(`Their views: this person ${views.join("; ")}.`);
 
   if (s2) {
     if (s2.distrusted.length) lines.push(`On the plan page they did NOT trust: ${s2.distrusted.join("; ")}.`);
@@ -176,6 +174,9 @@ export function buildBrief(ans: Stage1Answers, sig: Signals, s2?: Stage2Summary)
       lines.push(`Phrases they highlighted: ${s2.highlights.map((h) => `"${h.text}" (${h.tag})`).join("; ")}.`);
     if (s2.questions.length) lines.push(`Questions they asked: ${s2.questions.map((q) => `"${q}"`).join("; ")}.`);
     if (s2.mostTime.length) lines.push(`They spent longest reading: ${s2.mostTime.join(", ")}.`);
+    if (s2.explored?.length) lines.push(`Phrases they clicked to find out more about: ${s2.explored.map((t) => `"${t}"`).join(", ")}.`);
+    if (s2.hardestToBelieve) lines.push(`Asked which part was hardest to believe, they said: ${s2.hardestToBelieve}.`);
+    if (s2.mostWorrying) lines.push(`Asked which part worried them most, they said: ${s2.mostWorrying}.`);
   }
   return lines.join("\n");
 }

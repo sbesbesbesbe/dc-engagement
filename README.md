@@ -20,8 +20,9 @@ Every interaction is saved as one row in a Postgres `events` table, keyed by ses
 | `ELEVENLABS_API_KEY` | Used on the server to get a signed URL. Not needed if the agent is public. | For private agents |
 | `NEXT_PUBLIC_STAGE3_MODE` | `text` (default) runs Stage 3 as a chat window. Set to `voice` to switch on the ElevenLabs agent. | No |
 | `NEXT_PUBLIC_ELEVENLABS_MODE` | `override` (default) or `variables`. See below. | No |
-| `OPENAI_API_KEY` | Answers "Ask about this" questions and runs the text fallback. | Recommended |
-| `OPENAI_MODEL` | Defaults to `gpt-5-mini`. | No |
+| `ANTHROPIC_API_KEY` | Claude key. Answers "Ask about this" questions and runs the Stage 3 chat. | Recommended |
+| `ANTHROPIC_MODEL` | Defaults to `claude-sonnet-5-5`. `claude-haiku-5-5` is faster and cheaper. | No |
+| `OPENAI_API_KEY` / `OPENAI_MODEL` | Alternative to Claude. Only used if no Anthropic key is set. | No |
 | `ADMIN_KEY` | Any long random string. Protects the data export. | For export |
 | `NEXT_PUBLIC_COMPLETE_URL` | Panel redirect at the end, e.g. `https://panel.example/complete?id={pid}` | No |
 
@@ -50,6 +51,10 @@ The ElevenLabs conversation ID is logged (`voice_connected` event), so you can p
 ## Panel links
 
 Send respondents to `https://<your-app>/?pid=<respondent id>`. The `pid` is stored on every event, and is used in the completion redirect.
+
+## Checking the setup
+
+Open `/api/health?key=ADMIN_KEY`. It reports whether the database is connected, which LLM provider it is using, and the result of a live test call (with the provider's error message if it fails), plus the ElevenLabs settings. Environment variable changes only apply after a redeploy.
 
 ## Data
 

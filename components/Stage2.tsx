@@ -1,21 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Block, DEVELOPER, PLAN_TITLE } from "@/lib/plan";
 import { Stage2Summary } from "@/lib/profile";
 import { track } from "@/lib/track";
 import Dictate from "./Dictate";
 
-type Reaction = { trust?: "trust" | "distrust"; feel?: "worries" | "reassures" };
-type Highlight = { blockId: string; text: string; tag: string };
-type QA = { blockId: string; q: string; a: string | null; dictated: boolean; selection?: string };
+type Belief = "believe" | "disbelieve" | "unsure";
+type Feel = "worries" | "reassures" | "neither";
+type TermState = { belief?: Belief; feel?: Feel };
+type QA = { blockId: string; term?: string; q: string; a: string | null; dictated: boolean; suggested: boolean };
 
-const TAGS = [
-  { key: "trust", label: "I trust this" },
-  { key: "distrust", label: "I don't trust this" },
-  { key: "worries", label: "This worries me" },
-  { key: "reassures", label: "This reassures me" },
-] as const;
+const SUGGESTED = ["What does this mean?", "How do you know?", "What happens if this goes wrong?", "Who checks this?"];
+
+const key = (blockId: string, term: string) => `${blockId}::${term}`;
 
 export default function Stage2({
   blocks,
@@ -28,16 +26,19 @@ export default function Stage2({
   scores: Record<string, number>;
   onDone: (s: Stage2Summary) => void;
 }) {
-  const [reactions, setReactions] = useState<Record<string, Reaction>>({});
-  const [highlights, setHighlights] = useState<Highlight[]>([]);
+  const [openTerm, setOpenTerm] = useState<{ blockId: string; term: string } | null>(null);
+  const [termState, setTermState] = useState<Record<string, TermState>>({});
+  const [blockBelief, setBlockBelief] = useState<Record<string, Belief>>({});
+  const [opened, setOpened] = useState<string[]>([]);
   const [qas, setQas] = useState<QA[]>([]);
-  const [open, setOpen] = useState<Record<string, boolean>>({});
-  const [asking, setAsking] = useState<{ blockId: string; selection?: string } | null>(null);
-  const [pop, setPop] = useState<{ x: number; y: number; text: string; blockId: string } | null>(null);
+  const [phase, setPhase] = useState<"read" | "wrap">("read");
+  const [hardest, setHardest] = useState<string | null>(null);
+  const [worst, setWorst] = useState<string | null>(null);
   const dwell = useRef<Record<string, number>>({});
   const visibleSince = useRef<Record<string, number>>({});
   const maxScroll = useRef(0);
   const started = useRef(Date.now());
+  const termOpenedAt = useRef(0);
 
   useEffect(() => {
     track("s2", "page_shown", null, { order: blocks.map((b) => b.id), intro: intro.key, scores });
@@ -80,54 +81,55 @@ export default function Stage2({
     return d;
   }
 
-  function react(blockId: string, key: string) {
-    const cur = { ...(reactions[blockId] || {}) };
-    if (key === "trust" || key === "distrust") cur.trust = cur.trust === key ? undefined : key;
-    else cur.feel = cur.feel === key ? undefined : (key as Reaction["feel"]);
-    track("s2", "reaction", blockId, { key, state: cur });
-    setReactions((r) => ({ ...r, [blockId]: cur }));
-  }
-
-  function onSelect(blockId: string) {
-    const sel = window.getSelection();
-    const text = sel?.toString().trim() || "";
-    if (text.length < 3 || !sel?.rangeCount) {
-      setPop(null);
+  function clickTerm(blockId: string, term: string) {
+    if (openTerm && openTerm.blockId === blockId && openTerm.term === term) {
+      closeTerm();
       return;
     }
-    const rect = sel.getRangeAt(0).getBoundingClientRect();
-    setPop({ x: rect.left + rect.width / 2, y: rect.top + window.scrollY - 8, text: text.slice(0, 300), blockId });
-    track("s2", "select_text", blockId, { text: text.slice(0, 300) });
+    if (openTerm) track("s2", "term_close", openTerm.blockId, { term: openTerm.term, ms: Date.now() - termOpenedAt.current });
+    setOpenTerm({ blockId, term });
+    termOpenedAt.current = Date.now();
+    const k = key(blockId, term);
+    if (!opened.includes(k)) setOpened((o) => [...o, k]);
+    track("s2", "term_open", blockId, { term });
   }
 
-  function tagSelection(tag: string) {
-    if (!pop) return;
-    if (tag === "ask") {
-      setAsking({ blockId: pop.blockId, selection: pop.text });
-    } else {
-      setHighlights((h) => [...h, { blockId: pop.blockId, text: pop.text, tag }]);
-      track("s2", "highlight", pop.blockId, { text: pop.text, tag });
-    }
-    setPop(null);
-    window.getSelection()?.removeAllRanges();
+  function closeTerm() {
+    if (openTerm) track("s2", "term_close", openTerm.blockId, { term: openTerm.term, ms: Date.now() - termOpenedAt.current });
+    setOpenTerm(null);
   }
 
-  async function submitQuestion(q: string, dictated: boolean) {
-    if (!asking) return;
-    const { blockId, selection } = asking;
-    const entry: QA = { blockId, q, a: null, dictated, selection };
+  function setTerm(blockId: string, term: string, patch: TermState) {
+    const k = key(blockId, term);
+    const next = { ...(termState[k] || {}), ...patch };
+    setTermState((s) => ({ ...s, [k]: next }));
+    track("s2", "term_reaction", blockId, { term, ...patch });
+  }
+
+  function setBlock(blockId: string, b: Belief) {
+    const next = blockBelief[blockId] === b ? undefined : b;
+    setBlockBelief((s) => {
+      const c = { ...s };
+      if (next) c[blockId] = next;
+      else delete c[blockId];
+      return c;
+    });
+    track("s2", "block_reaction", blockId, { belief: next ?? null });
+  }
+
+  async function ask(blockId: string, term: string | undefined, q: string, dictated: boolean, suggested: boolean) {
+    const entry: QA = { blockId, term, q, a: null, dictated, suggested };
     setQas((x) => [...x, entry]);
-    setAsking(null);
-    track("s2", "question", blockId, { q, dictated, selection });
+    track("s2", "question", blockId, { term, q, dictated, suggested });
     try {
       const r = await fetch("/api/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: q, blockId, selection }),
+        body: JSON.stringify({ question: q, blockId, selection: term }),
       });
       const { answer } = await r.json();
       setQas((x) => x.map((e) => (e === entry ? { ...e, a: answer } : e)));
-      track("s2", "answer_shown", blockId, { q, answer });
+      track("s2", "answer_shown", blockId, { term, q, answer });
     } catch {
       setQas((x) => x.map((e) => (e === entry ? { ...e, a: "Sorry, we couldn't load an answer just now." } : e)));
     }
@@ -135,34 +137,80 @@ export default function Stage2({
 
   function finish() {
     const titleOf = (id: string) => blocks.find((b) => b.id === id)?.title ?? id;
-    const pickR = (pred: (r: Reaction) => boolean) => Object.entries(reactions).filter(([, r]) => pred(r)).map(([id]) => titleOf(id));
+    const termEntries = Object.entries(termState).map(([k, v]) => {
+      const [bid, term] = k.split("::");
+      return { label: `"${term}" (${titleOf(bid)})`, ...v };
+    });
+    const blockList = (b: Belief) => Object.entries(blockBelief).filter(([, v]) => v === b).map(([id]) => titleOf(id));
     const d = currentDwell();
     const summary: Stage2Summary = {
-      trusted: pickR((r) => r.trust === "trust"),
-      distrusted: pickR((r) => r.trust === "distrust"),
-      worried: pickR((r) => r.feel === "worries"),
-      reassured: pickR((r) => r.feel === "reassures"),
-      questions: qas.map((q) => q.q),
-      highlights: highlights.map((h) => ({ text: h.text, tag: TAGS.find((t) => t.key === h.tag)?.label ?? h.tag })),
+      trusted: [...blockList("believe"), ...termEntries.filter((t) => t.belief === "believe").map((t) => t.label)],
+      distrusted: [...blockList("disbelieve"), ...termEntries.filter((t) => t.belief === "disbelieve").map((t) => t.label)],
+      worried: termEntries.filter((t) => t.feel === "worries").map((t) => t.label),
+      reassured: termEntries.filter((t) => t.feel === "reassures").map((t) => t.label),
+      questions: qas.map((q) => q.q + (q.term ? ` (about "${q.term}")` : "")),
+      highlights: [],
       mostTime: Object.entries(d)
         .sort((a, b) => b[1] - a[1])
         .slice(0, 3)
         .map(([id]) => titleOf(id)),
+      explored: opened.map((k) => k.split("::")[1]),
+      hardestToBelieve: hardest ? (hardest === "none" ? "nothing" : titleOf(hardest)) : undefined,
+      mostWorrying: worst ? (worst === "none" ? "nothing" : titleOf(worst)) : undefined,
     };
-    track("s2", "stage2_complete", null, { summary, dwell: d, reactions, highlights, qas, ms: Date.now() - started.current, maxScroll: maxScroll.current });
+    track("s2", "stage2_complete", null, {
+      summary,
+      dwell: d,
+      termState,
+      blockBelief,
+      opened,
+      qas,
+      hardest,
+      worst,
+      ms: Date.now() - started.current,
+      maxScroll: maxScroll.current,
+    });
     onDone(summary);
   }
 
-  const byBlock = useMemo(() => {
-    const m: Record<string, { h: Highlight[]; q: QA[] }> = {};
-    for (const b of blocks) m[b.id] = { h: [], q: [] };
-    highlights.forEach((h) => m[h.blockId]?.h.push(h));
-    qas.forEach((q) => m[q.blockId]?.q.push(q));
-    return m;
-  }, [blocks, highlights, qas]);
+  if (phase === "wrap") {
+    const Choice = ({ value, set, current }: { value: string; set: (v: string) => void; current: string | null }) => (
+      <button className={`opt ${current === value ? "on" : ""}`} onClick={() => set(value)}>
+        {value === "none" ? "None of it" : blocks.find((b) => b.id === value)?.title}
+      </button>
+    );
+    return (
+      <div className="card">
+        <p className="eyebrow">Before you move on</p>
+        <h2>Which part of the plan do you find hardest to believe?</h2>
+        <div className="opts grid2">
+          {[...blocks.map((b) => b.id), "none"].map((v) => (
+            <Choice key={v} value={v} current={hardest} set={(x) => { setHardest(x); track("s2", "answer", "hardest_to_believe", { value: x }); }} />
+          ))}
+        </div>
+        <h2 style={{ marginTop: 28 }}>And which part, if any, worries you most?</h2>
+        <div className="opts grid2">
+          {[...blocks.map((b) => b.id), "none"].map((v) => (
+            <Choice key={v} value={v} current={worst} set={(x) => { setWorst(x); track("s2", "answer", "most_worrying", { value: x }); }} />
+          ))}
+        </div>
+        <div className="nav">
+          <button className="link" onClick={() => { setPhase("read"); track("s2", "back_to_plan"); }}>
+            Back to the plan
+          </button>
+          <span className="spacer" />
+          <button className="primary" disabled={!hardest || !worst} onClick={finish}>
+            Continue
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const exploredSections = new Set(opened.map((k) => k.split("::")[0])).size;
 
   return (
-    <div className="plan" onMouseDown={(e) => !(e.target as HTMLElement).closest(".pop") && setPop(null)}>
+    <div className="plan">
       <header className="plan-hero">
         <p className="eyebrow">{DEVELOPER.name} · Proposal</p>
         <h1>{intro.headline}</h1>
@@ -170,13 +218,20 @@ export default function Stage2({
         <p className="hypo">{PLAN_TITLE}. This is a hypothetical proposal written for research purposes.</p>
       </header>
 
-      <div className="howto">
-        <strong>Tell us what you think as you read.</strong> Use the buttons under each section, or select any words to tag them
-        or ask about them. Nothing you say is shared with the developer by name.
+      <div className="guide">
+        <div>
+          <strong>Explore the plan your way.</strong> Tap any <span className="term demo">underlined phrase</span> to find out more, ask a
+          question, or tell us whether you believe it. Skip anything you&apos;re not interested in.
+        </div>
+        <div className="guide-count">
+          {exploredSections} of {blocks.length} sections explored
+        </div>
       </div>
 
       {blocks.map((b) => {
-        const r = reactions[b.id] || {};
+        const open = openTerm?.blockId === b.id ? b.terms?.find((t) => t.text === openTerm.term) : undefined;
+        const ts = open ? termState[key(b.id, open.text)] || {} : {};
+        const blockQas = qas.filter((q) => q.blockId === b.id && (!open || q.term === open.text || !q.term));
         return (
           <section key={b.id} className="block" data-block={b.id}>
             <div className="block-head">
@@ -188,106 +243,149 @@ export default function Stage2({
                 </div>
               )}
             </div>
-            <p className="claim" onMouseUp={() => onSelect(b.id)} onTouchEnd={() => setTimeout(() => onSelect(b.id), 50)}>
-              {b.claim}
-            </p>
-            {open[b.id] ? (
-              <p className="detail" onMouseUp={() => onSelect(b.id)} onTouchEnd={() => setTimeout(() => onSelect(b.id), 50)}>
-                {b.detail}
-              </p>
-            ) : (
-              <button
-                className="link"
-                onClick={() => {
-                  setOpen((o) => ({ ...o, [b.id]: true }));
-                  track("s2", "expand", b.id);
-                }}
-              >
-                Read more
-              </button>
-            )}
-            <div className="tags">
-              {TAGS.map((t) => {
-                const on = r.trust === t.key || r.feel === t.key;
-                return (
-                  <button key={t.key} className={`tag tag-${t.key} ${on ? "on" : ""}`} onClick={() => react(b.id, t.key)} aria-pressed={on}>
-                    {t.label}
+            <p className="claim">{renderClaim(b, opened, openTerm, clickTerm)}</p>
+
+            {open && (
+              <div className="term-panel">
+                <div className="term-panel-head">
+                  <b>{open.text}</b>
+                  <button className="link" onClick={closeTerm}>
+                    Close
                   </button>
-                );
-              })}
-              <button className="tag tag-ask" onClick={() => { setAsking({ blockId: b.id }); track("s2", "ask_open", b.id); }}>
-                Ask about this
-              </button>
-            </div>
-            {byBlock[b.id].h.length > 0 && (
-              <ul className="hl">
-                {byBlock[b.id].h.map((h, i) => (
-                  <li key={i} className={`tag-${h.tag}`}>
-                    “{h.text}” <em>{TAGS.find((t) => t.key === h.tag)?.label}</em>
-                  </li>
-                ))}
-              </ul>
+                </div>
+                <p>{open.info}</p>
+                <div className="term-qs">
+                  <div>
+                    <span className="lbl">Do you believe this?</span>
+                    {(["believe", "disbelieve", "unsure"] as Belief[]).map((v) => (
+                      <button key={v} className={`chip ${ts.belief === v ? `on c-${v}` : ""}`} onClick={() => setTerm(b.id, open.text, { belief: v })}>
+                        {v === "believe" ? "Yes" : v === "disbelieve" ? "No" : "Not sure"}
+                      </button>
+                    ))}
+                  </div>
+                  <div>
+                    <span className="lbl">How does it make you feel?</span>
+                    {(["worries", "reassures", "neither"] as Feel[]).map((v) => (
+                      <button key={v} className={`chip ${ts.feel === v ? `on c-${v}` : ""}`} onClick={() => setTerm(b.id, open.text, { feel: v })}>
+                        {v === "worries" ? "Worried" : v === "reassures" ? "Reassured" : "Neither"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <span className="lbl">Ask {DEVELOPER.spokesperson.split(" ")[0]} a question</span>
+                <div className="sugg">
+                  {SUGGESTED.map((q) => (
+                    <button key={q} className="chip" onClick={() => ask(b.id, open.text, q, false, true)}>
+                      {q}
+                    </button>
+                  ))}
+                </div>
+                <AskBox onSubmit={(q, dictated) => ask(b.id, open.text, q, dictated, false)} />
+              </div>
             )}
-            {asking?.blockId === b.id && (
-              <AskBox selection={asking.selection} onCancel={() => { setAsking(null); track("s2", "ask_cancel", b.id); }} onSubmit={submitQuestion} />
-            )}
-            {byBlock[b.id].q.map((q, i) => (
+
+            {blockQas.map((q, i) => (
               <div key={i} className="qa">
-                <p className="qa-q">You asked: {q.q}</p>
+                <p className="qa-q">
+                  You asked{q.term ? ` about “${q.term}”` : ""}: {q.q}
+                </p>
                 <p className="qa-a">{q.a ?? "…"}</p>
-                <span className="qa-by">{DEVELOPER.spokesperson}, {DEVELOPER.role}</span>
+                <span className="qa-by">
+                  {DEVELOPER.spokesperson}, {DEVELOPER.role}
+                </span>
               </div>
             ))}
+
+            <div className="overall">
+              <span className="lbl">Overall, do you believe this section?</span>
+              {(["believe", "disbelieve", "unsure"] as Belief[]).map((v) => (
+                <button key={v} className={`chip ${blockBelief[b.id] === v ? `on c-${v}` : ""}`} onClick={() => setBlock(b.id, v)}>
+                  {v === "believe" ? "Yes" : v === "disbelieve" ? "No" : "Not sure"}
+                </button>
+              ))}
+            </div>
           </section>
         );
       })}
 
       <div className="nav end">
-        <p className="muted">When you've read as much as you want, continue to a short conversation about the plan.</p>
-        <button className="primary" onClick={finish}>
-          Continue
+        <button className="primary" onClick={() => { closeTerm(); setPhase("wrap"); track("s2", "to_wrap"); }}>
+          I&apos;ve finished reading
         </button>
       </div>
-
-      {pop && (
-        <div className="pop" style={{ left: pop.x, top: pop.y }}>
-          {TAGS.map((t) => (
-            <button key={t.key} onClick={() => tagSelection(t.key)} className={`tag-${t.key}`}>
-              {t.label}
-            </button>
-          ))}
-          <button onClick={() => tagSelection("ask")}>Ask</button>
-        </div>
-      )}
     </div>
   );
 }
 
-function AskBox({ selection, onSubmit, onCancel }: { selection?: string; onSubmit: (q: string, dictated: boolean) => void; onCancel: () => void }) {
+function renderClaim(
+  b: Block,
+  opened: string[],
+  openTerm: { blockId: string; term: string } | null,
+  onClick: (blockId: string, term: string) => void
+) {
+  const terms = b.terms || [];
+  if (!terms.length) return b.claim;
+  const parts: (string | { text: string })[] = [];
+  let rest = b.claim;
+  // Split the claim around each term, in order of appearance.
+  const ordered = [...terms].sort((x, y) => b.claim.indexOf(x.text) - b.claim.indexOf(y.text));
+  for (const t of ordered) {
+    const i = rest.indexOf(t.text);
+    if (i < 0) continue;
+    if (i > 0) parts.push(rest.slice(0, i));
+    parts.push({ text: t.text });
+    rest = rest.slice(i + t.text.length);
+  }
+  if (rest) parts.push(rest);
+  return parts.map((p, i) =>
+    typeof p === "string" ? (
+      <Fragment key={i}>{p}</Fragment>
+    ) : (
+      <button
+        key={i}
+        className={`term ${opened.includes(key(b.id, p.text)) ? "seen" : ""} ${openTerm?.blockId === b.id && openTerm.term === p.text ? "active" : ""}`}
+        onClick={() => onClick(b.id, p.text)}
+      >
+        {p.text}
+      </button>
+    )
+  );
+}
+
+function AskBox({ onSubmit }: { onSubmit: (q: string, dictated: boolean) => void }) {
   const [text, setText] = useState("");
   const [dictated, setDictated] = useState(false);
   return (
     <div className="ask">
-      {selection && <p className="muted">About: “{selection}”</p>}
-      <textarea
-        autoFocus
-        rows={2}
-        value={text}
-        placeholder="Type your question, or press the mic and speak. For example: what do you mean by that?"
-        onChange={(e) => setText(e.target.value)}
-      />
       <div className="ask-row">
+        <input
+          className="chat-in"
+          value={text}
+          placeholder="Or type your own question"
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && text.trim()) {
+              onSubmit(text.trim(), dictated);
+              setText("");
+              setDictated(false);
+            }
+          }}
+        />
         <Dictate
           onText={(t) => {
             setText((x) => (x ? x + " " : "") + t);
             setDictated(true);
           }}
         />
-        <span className="spacer" />
-        <button className="link" onClick={onCancel}>
-          Cancel
-        </button>
-        <button className="primary small" disabled={!text.trim()} onClick={() => onSubmit(text.trim(), dictated)}>
+        <button
+          className="primary small"
+          disabled={!text.trim()}
+          onClick={() => {
+            onSubmit(text.trim(), dictated);
+            setText("");
+            setDictated(false);
+          }}
+        >
           Ask
         </button>
       </div>

@@ -8,7 +8,6 @@ import {
   SCREENER,
   TRADEOFFS,
   TRADEOFF_INTRO,
-  TRADE_SCALE,
   makeTasks,
   levelLabel,
   SingleQ,
@@ -26,6 +25,16 @@ type Step =
 
 export default function Stage1({ onDone }: { onDone: (a: Stage1Answers) => void }) {
   const tasks = useMemo<[Profile, Profile][]>(() => makeTasks(), []);
+  // Randomised once per respondent and held for all tasks: attribute order,
+  // picture above or below the attributes, and which trade-off statement shows first.
+  const layout = useMemo(
+    () => ({
+      attrOrder: shuffle(ATTRIBUTES.map((a) => a.id)),
+      picTop: Math.random() < 0.5,
+      tradeFlip: Object.fromEntries(TRADEOFFS.map((t) => [t.id, Math.random() < 0.5])) as Record<string, boolean>,
+    }),
+    []
+  );
   const steps = useMemo<Step[]>(
     () => [
       { kind: "group", title: "About you", qs: DEMOGRAPHICS as SingleQ[] },
@@ -44,8 +53,8 @@ export default function Stage1({ onDone }: { onDone: (a: Stage1Answers) => void 
   const shownAt = useRef(Date.now());
 
   useEffect(() => {
-    track("s1", "conjoint_design", null, { tasks });
-  }, [tasks]);
+    track("s1", "conjoint_design", null, { tasks, layout });
+  }, [tasks, layout]);
 
   useEffect(() => {
     shownAt.current = Date.now();
@@ -63,6 +72,12 @@ export default function Stage1({ onDone }: { onDone: (a: Stage1Answers) => void 
       const answers: Stage1Answers = { single, trade, concerns, tasks, choices };
       onDone(answers);
     }
+  }
+
+  function pickTrade(id: string, value: string) {
+    setTrade((t) => ({ ...t, [id]: value }));
+    track("s1", "answer", id, { value, shownFirst: layout.tradeFlip[id] ? "b" : "a", ms: Date.now() - shownAt.current });
+    setTimeout(next, 300);
   }
 
   function answerSingle(q: SingleQ, v: string) {
@@ -120,15 +135,19 @@ export default function Stage1({ onDone }: { onDone: (a: Stage1Answers) => void 
                 }}
               >
                 <span className="proposal-name">Proposal {j === 0 ? "A" : "B"}</span>
-                <DCPicture p={p} id={`${step.i}-${j}`} />
+                {layout.picTop && <DCPicture p={p} id={`${step.i}-${j}`} />}
                 <dl>
-                  {ATTRIBUTES.map((a) => (
-                    <div key={a.id}>
-                      <dt>{a.label}</dt>
-                      <dd>{levelLabel(a.id, p[a.id])}</dd>
-                    </div>
-                  ))}
+                  {layout.attrOrder.map((id) => {
+                    const a = ATTRIBUTES.find((x) => x.id === id)!;
+                    return (
+                      <div key={a.id}>
+                        <dt>{a.label}</dt>
+                        <dd>{levelLabel(a.id, p[a.id])}</dd>
+                      </div>
+                    );
+                  })}
                 </dl>
+                {!layout.picTop && <DCPicture p={p} id={`${step.i}-${j}`} />}
               </button>
             ))}
           </div>
@@ -147,31 +166,22 @@ export default function Stage1({ onDone }: { onDone: (a: Stage1Answers) => void 
           </p>
           <h2>{TRADEOFF_INTRO}</h2>
           <div className="trade">
-            <div className="stmt">
-              <span>First</span>
-              {TRADEOFFS[step.i].a}
-            </div>
-            <div className="stmt">
-              <span>Second</span>
-              {TRADEOFFS[step.i].b}
-            </div>
+            {(layout.tradeFlip[TRADEOFFS[step.i].id] ? (["b", "a"] as const) : (["a", "b"] as const)).map((side) => {
+              const t = TRADEOFFS[step.i];
+              return (
+                <button
+                  key={side}
+                  className={`stmt ${trade[t.id] === side ? "on" : ""}`}
+                  onClick={() => pickTrade(t.id, side)}
+                >
+                  {t[side]}
+                </button>
+              );
+            })}
           </div>
-          <div className="scale">
-            {TRADE_SCALE.map((s) => (
-              <button
-                key={s.value}
-                className={`opt ${trade[TRADEOFFS[step.i].id] === s.value ? "on" : ""}`}
-                onClick={() => {
-                  const id = TRADEOFFS[step.i].id;
-                  setTrade((t) => ({ ...t, [id]: s.value }));
-                  track("s1", "answer", id, { value: s.value, ms: Date.now() - shownAt.current });
-                  setTimeout(next, 250);
-                }}
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
+          <button className={`link dk ${trade[TRADEOFFS[step.i].id] === "dk" ? "on" : ""}`} onClick={() => pickTrade(TRADEOFFS[step.i].id, "dk")}>
+            Neither / don&apos;t know
+          </button>
         </>
       )}
 
@@ -216,4 +226,13 @@ function stepKey(s: Step) {
   if (s.kind === "conjoint") return `conjoint_${s.i}`;
   if (s.kind === "trade") return TRADEOFFS[s.i].id;
   return "concerns";
+}
+
+function shuffle<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
 }

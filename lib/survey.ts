@@ -225,7 +225,7 @@ export function levelLabel(attrId: string, value: string) {
 // ---------- Trade-offs ----------
 
 export const TRADEOFF_INTRO =
-  "For each pair, which statement comes closer to your view, even if neither is exactly right?";
+  "Which statement comes closer to your view, even if neither is exactly right? Tap one.";
 
 export const TRADEOFFS: TradeQ[] = [
   {
@@ -302,13 +302,11 @@ export const TRADEOFFS: TradeQ[] = [
   },
 ];
 
-// Five-point response for trade-offs. Score from +2 (strongly A) to -2 (strongly B).
+// Trade-offs are a direct pick of one statement. Score +1 (first) or -1 (second).
 export const TRADE_SCALE: { value: string; label: string; score: number | null }[] = [
-  { value: "a2", label: "Strongly the first", score: 2 },
-  { value: "a1", label: "Somewhat the first", score: 1 },
-  { value: "b1", label: "Somewhat the second", score: -1 },
-  { value: "b2", label: "Strongly the second", score: -2 },
-  { value: "dk", label: "Don't know", score: null },
+  { value: "a", label: "First statement", score: 1 },
+  { value: "b", label: "Second statement", score: -1 },
+  { value: "dk", label: "Neither / don't know", score: null },
 ];
 
 // ---------- Concerns ----------
