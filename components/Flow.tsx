@@ -7,7 +7,6 @@ import Stage3 from "./Stage3";
 import { Stage1Answers, Signals, Stage2Summary, buildBrief, computeSignals, pickIntro, tailorBlocks } from "@/lib/profile";
 import { initTracker, track, flush } from "@/lib/track";
 import { Block } from "@/lib/plan";
-import { VOICE_ON } from "./Stage3";
 
 type S = "intro" | "s1" | "s2" | "s3" | "done";
 
@@ -18,6 +17,13 @@ export default function Flow() {
   const [sig, setSig] = useState<Signals | null>(null);
   const [tailored, setTailored] = useState<{ blocks: Block[]; scores: Record<string, number>; intro: ReturnType<typeof pickIntro> } | null>(null);
   const [brief, setBrief] = useState("");
+  const [VOICE_ON, setVoiceOn] = useState(false);
+  useEffect(() => {
+    fetch("/api/config")
+      .then((r) => r.json())
+      .then((c) => setVoiceOn(!!c.voice))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);

@@ -4,7 +4,7 @@ A three-stage research demo, built to run on Vercel.
 
 1. **Survey (about 5 minutes).** Demographics, a screener, 5 pictorial conjoint pairs, 9 trade-off questions and a "top worries" question.
 2. **Plan page.** A hypothetical proposal tailored to each respondent. Respondents tag sections or selected words as *trust*, *don't trust*, *worries me* or *reassures me*, and can ask questions by typing or speaking. An LLM answers in the developer's voice. Dwell time, scroll depth and expands are also logged.
-3. **Voice conversation (up to 3 minutes).** An ElevenLabs agent plays the developer's community liaison. It is briefed on everything the respondent did in stages 1 and 2 and opens with: "What worries you about this data center plan? Talk me through it." For now it runs as a text chat window; set `NEXT_PUBLIC_STAGE3_MODE=voice` to switch to the ElevenLabs agent.
+3. **Voice conversation (up to 3 minutes).** An ElevenLabs agent plays the developer's community liaison. It is briefed on everything the respondent did in stages 1 and 2 and opens with: "What worries you about this data center plan? Talk me through it." For now it runs as a text chat window; set `STUDY_STAGE3_MODE=voice` to switch to the ElevenLabs agent.
 
 Every interaction is saved as one row in a Postgres `events` table, keyed by session.
 
@@ -18,7 +18,8 @@ Every interaction is saved as one row in a Postgres `events` table, keyed by ses
 |---|---|---|
 | `ELEVENLABS_AGENT_ID` | **Your agent ID goes here.** Find it in ElevenLabs under Agents, then your agent. | For voice |
 | `ELEVENLABS_API_KEY` | Used on the server to get a signed URL. Not needed if the agent is public. | For private agents |
-| `NEXT_PUBLIC_STAGE3_MODE` | `text` (default) runs Stage 3 as a chat window. Set to `voice` to switch on the ElevenLabs agent. | No |
+| `STUDY_STAGE3_MODE` | `text` (default) runs Stage 3 as a chat window. Set to `voice` to switch on the ElevenLabs agent. | No |
+| `STUDY_ELEVENLABS_AGENT_ID` | Agent ID; takes priority over `ELEVENLABS_AGENT_ID`. | For voice |
 | `NEXT_PUBLIC_ELEVENLABS_MODE` | `override` (default) or `variables`. See below. | No |
 | `STUDY_CLAUDE_KEY` | Your own Claude key. Takes priority over `ANTHROPIC_API_KEY` (useful if Vercel already injects one). | Recommended |
 | `ANTHROPIC_API_KEY` | Claude key (fallback). Answers "Ask about this" questions and runs the Stage 3 chat. | Recommended |
@@ -31,7 +32,7 @@ Without the optional keys the whole flow still runs: questions get a holding ans
 
 ## ElevenLabs agent setup
 
-An agent already exists: **Dana Fontenot - Pointe Coupee study** (`agent_7201m9tqmmrrfyb8a5v65872ktj5`), voice Leah, overrides on for prompt and first message, 200-second limit. To use it, set `ELEVENLABS_AGENT_ID` to that ID and `NEXT_PUBLIC_STAGE3_MODE=voice`, then redeploy. The agent is public, so no API key is needed; add `ELEVENLABS_API_KEY` and turn on authentication in ElevenLabs if you want to lock it down.
+An agent already exists: **Dana Fontenot - Pointe Coupee study** (`agent_7201m9tqmmrrfyb8a5v65872ktj5`), voice Leah, overrides on for prompt and first message, 200-second limit. To use it, set `STUDY_ELEVENLABS_AGENT_ID` to that ID and `STUDY_STAGE3_MODE=voice`, then redeploy. The agent is public, so no API key is needed; add `ELEVENLABS_API_KEY` and turn on authentication in ElevenLabs if you want to lock it down.
 
 To set up a new one:
 

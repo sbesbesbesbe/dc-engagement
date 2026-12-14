@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { llm, lastLlmError, llmProvider } from "@/lib/llm";
 import { dbConfigured } from "@/lib/db";
+import { stage3Voice, elevenAgentId, elevenApiKey } from "@/lib/config";
 
 // Setup check: /api/health?key=ADMIN_KEY
 export async function GET(req: NextRequest) {
@@ -17,8 +18,8 @@ export async function GET(req: NextRequest) {
         ? process.env.OPENAI_MODEL || "gpt-5-mini (default)"
         : process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5 (default)",
     llm_test: reply ? `ok: ${reply.slice(0, 40)}` : `failed: ${lastLlmError}`,
-    stage3_mode: process.env.NEXT_PUBLIC_STAGE3_MODE || "text (default)",
-    elevenlabs_agent_id_present: !!process.env.ELEVENLABS_AGENT_ID,
-    elevenlabs_key_present: !!process.env.ELEVENLABS_API_KEY,
+    stage3_mode: stage3Voice() ? "voice" : "text",
+    elevenlabs_agent_id: elevenAgentId() || "not set",
+    elevenlabs_key_present: !!elevenApiKey(),
   });
 }

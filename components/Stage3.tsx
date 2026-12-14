@@ -11,8 +11,6 @@ const OPENING = "What worries you about this data center plan? Talk me through i
 // "override" (default): the app sends the whole prompt and first message to the agent.
 // "variables": the agent's own prompt is used, with {{respondent_brief}} and {{plan_facts}} filled in.
 const EL_MODE = process.env.NEXT_PUBLIC_ELEVENLABS_MODE || "override";
-// Stage 3 runs as a text chat unless NEXT_PUBLIC_STAGE3_MODE=voice is set.
-export const VOICE_ON = process.env.NEXT_PUBLIC_STAGE3_MODE === "voice";
 
 type Turn = { role: "agent" | "user"; text: string; t: number };
 
@@ -29,11 +27,6 @@ export default function Stage3({ brief, onDone }: { brief: string; onDone: () =>
 
   useEffect(() => {
     track("s3", "brief", null, { brief });
-    if (!VOICE_ON) {
-      setMode("text");
-      track("s3", "mode", null, { mode: "text", reason: "voice_off" });
-      return;
-    }
     fetch("/api/signed-url")
       .then((r) => r.json())
       .then((d) => {
