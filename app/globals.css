@@ -210,3 +210,46 @@ button { font: inherit; cursor: pointer; }
 
 .pill.value { background: #e6eef6; color: #1f4f73; }
 .ladder { margin: 14px 0 0; padding: 10px 14px; background: #f6f8f9; border-radius: 8px; font-size: 0.95rem; }
+
+/* Why prompts */
+.why { margin: 10px 0 12px; padding: 10px 12px; border-radius: 8px; background: #fff8e5; border: 1px solid #f0dfae; }
+.why-q { margin: 0 0 6px; font-weight: 600; }
+.why .ask-row { margin-top: 0; }
+.why .skip { font-size: 0.85rem; color: var(--muted); }
+.why.done { background: #f6f8f9; border-color: #e3e7ea; font-size: 0.9rem; }
+.whys ul { margin: 4px 0 0; padding-left: 18px; font-size: 0.92rem; }
+.whys li { margin-bottom: 4px; }
+
+/* Conjoint: phone comparison table (shown under 640px instead of the two cards) */
+.compare { display: none; }
+.cmp-names { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-weight: 700; margin-bottom: 6px; }
+.cmp-names span.on { color: var(--accent); }
+.cmp-pics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0 8px; }
+.cmp-pic { padding: 0; border: 2px solid var(--line); border-radius: 8px; background: none; overflow: hidden; }
+.cmp-pic.on { border-color: var(--accent); }
+.cmp-row { padding: 8px 0; border-top: 1px solid #eef0f1; }
+.cmp-label { font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+.cmp-vals { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 0.9rem; font-weight: 600; }
+.cmp-vals span { padding: 4px 6px; border-radius: 6px; }
+.cmp-vals span.on { background: #eef4f9; color: var(--accent); }
+.cmp-choose { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.cmp-choose .opt { justify-content: center; font-weight: 600; }
+
+@media (max-width: 640px) {
+  .pair { display: none; }
+  .compare { display: block; }
+  /* Plan page guide: not pinned on phones, and compact */
+  .guide { position: static; flex-direction: column; align-items: flex-start; gap: 6px; font-size: 0.88rem; padding: 10px 12px; }
+  .plan-hero { padding: 22px 18px; }
+  .block { padding: 16px; }
+  .term-qs > div, .overall { row-gap: 6px; }
+  .lbl { width: 100%; }
+}
+
+/* Input rows: never overflow on narrow screens */
+.chat-in { min-width: 0; }
+@media (max-width: 640px) {
+  .ask-row { flex-wrap: wrap; }
+  .ask-row .chat-in { flex: 1 1 100%; }
+  .ask-row .spacer { display: none; }
+}

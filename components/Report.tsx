@@ -153,6 +153,16 @@ export default function Report({
             <b>Hardest to believe:</b> {s2.hardestToBelieve}. <b>Most worrying:</b> {s2.mostWorrying}.
           </p>
         )}
+        {!!s2?.whys?.length && (
+          <div className="whys">
+            <p className="lbl">In their own words, straight after reacting</p>
+            <ul>
+              {s2.whys.map((w, i) => (
+                <li key={i}>{w}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         {report?.plan && <p className="analysis">{report.plan}</p>}
       </section>
 

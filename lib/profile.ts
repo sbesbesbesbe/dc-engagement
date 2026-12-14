@@ -136,6 +136,7 @@ export type Stage2Summary = {
   highlights: { text: string; tag: string }[];
   mostTime: string[];
   explored?: string[];
+  whys?: string[];
   hardestToBelieve?: string;
   mostWorrying?: string;
 };
@@ -188,6 +189,7 @@ export function buildBrief(ans: Stage1Answers, sig: Signals, s2?: Stage2Summary)
     if (s2.questions.length) lines.push(`Questions they asked: ${s2.questions.map((q) => `"${q}"`).join("; ")}.`);
     if (s2.mostTime.length) lines.push(`They spent longest reading: ${s2.mostTime.join(", ")}.`);
     if (s2.explored?.length) lines.push(`Phrases they clicked to find out more about: ${s2.explored.map((t) => `"${t}"`).join(", ")}.`);
+    if (s2.whys?.length) lines.push(`When asked why they reacted as they did, they said: ${s2.whys.map((w) => `[${w}]`).join("; ")}. These are good threads to ladder from.`);
     if (s2.hardestToBelieve) lines.push(`Asked which part was hardest to believe, they said: ${s2.hardestToBelieve}.`);
     if (s2.mostWorrying) lines.push(`Asked which part worried them most, they said: ${s2.mostWorrying}.`);
   }

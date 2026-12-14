@@ -15,6 +15,22 @@ const SUGGESTED = ["What does this mean?", "How do you know?", "What happens if 
 
 const key = (blockId: string, term: string) => `${blockId}::${term}`;
 
+type WhyPrompt = { blockId: string; about: string; reaction: string; question: string; state: "open" | "answered" | "skipped"; answer?: string };
+type WhyAnswer = { blockId: string; about: string; reaction: string; question: string; answer: string; dictated: boolean };
+const WHY_MAX = 4;
+const WHY_QUESTIONS: Record<string, string> = {
+  disbelieve: "What makes you doubt that?",
+  worries: "What worries you about it?",
+  believe: "What makes that believable to you?",
+  reassures: "What is it about that that reassures you?",
+};
+const REACTION_LABEL: Record<string, string> = {
+  disbelieve: "didn't believe it",
+  worries: "worried them",
+  believe: "believed it",
+  reassures: "reassured them",
+};
+
 export default function Stage2({
   blocks,
   intro,
@@ -32,6 +48,10 @@ export default function Stage2({
   const [opened, setOpened] = useState<string[]>([]);
   const [qas, setQas] = useState<QA[]>([]);
   const [phase, setPhase] = useState<"read" | "wrap">("read");
+  // "Why?" follow-ups: rationed, asked right after a reaction, at most one per phrase or section.
+  const [whyFor, setWhyFor] = useState<Record<string, WhyPrompt>>({});
+  const [whys, setWhys] = useState<WhyAnswer[]>([]);
+  const whyCount = useRef(0);
   const [hardest, setHardest] = useState<string | null>(null);
   const [worst, setWorst] = useState<string | null>(null);
   const dwell = useRef<Record<string, number>>({});
@@ -104,6 +124,35 @@ export default function Stage2({
     const next = { ...(termState[k] || {}), ...patch };
     setTermState((s) => ({ ...s, [k]: next }));
     track("s2", "term_reaction", blockId, { term, ...patch });
+    const reaction = (patch.belief ?? patch.feel) as string;
+    maybeAskWhy(k, blockId, `"${term}"`, reaction);
+  }
+
+  function maybeAskWhy(locKey: string, blockId: string, about: string, reaction: string) {
+    if (whyFor[locKey]) return;
+    const question = WHY_QUESTIONS[reaction];
+    if (!question) return;
+    const negative = reaction === "disbelieve" || reaction === "worries";
+    if (whyCount.current >= WHY_MAX) return;
+    if (!negative && (whyCount.current >= WHY_MAX - 1 || Math.random() > 0.35)) return;
+    whyCount.current++;
+    setWhyFor((w) => ({ ...w, [locKey]: { blockId, about, reaction, question, state: "open" } }));
+    track("s2", "why_prompt_shown", blockId, { about, reaction, question, n: whyCount.current });
+  }
+
+  function answerWhy(locKey: string, answer: string, dictated: boolean) {
+    const w = whyFor[locKey];
+    if (!w) return;
+    setWhyFor((x) => ({ ...x, [locKey]: { ...w, state: "answered", answer } }));
+    setWhys((x) => [...x, { blockId: w.blockId, about: w.about, reaction: w.reaction, question: w.question, answer, dictated }]);
+    track("s2", "why_answer", w.blockId, { about: w.about, reaction: w.reaction, question: w.question, answer, dictated });
+  }
+
+  function skipWhy(locKey: string) {
+    const w = whyFor[locKey];
+    if (!w) return;
+    setWhyFor((x) => ({ ...x, [locKey]: { ...w, state: "skipped" } }));
+    track("s2", "why_skip", w.blockId, { about: w.about, reaction: w.reaction });
   }
 
   function setBlock(blockId: string, b: Belief) {
@@ -115,6 +164,7 @@ export default function Stage2({
       return c;
     });
     track("s2", "block_reaction", blockId, { belief: next ?? null });
+    if (next) maybeAskWhy(`block::${blockId}`, blockId, `the section "${blocks.find((x) => x.id === blockId)?.title}"`, next);
   }
 
   async function ask(blockId: string, term: string | undefined, q: string, dictated: boolean, suggested: boolean) {
@@ -155,6 +205,7 @@ export default function Stage2({
         .slice(0, 3)
         .map(([id]) => titleOf(id)),
       explored: opened.map((k) => k.split("::")[1]),
+      whys: whys.map((w) => `About ${w.about} (${REACTION_LABEL[w.reaction] ?? w.reaction}): ${w.answer}`),
       hardestToBelieve: hardest ? (hardest === "none" ? "nothing" : titleOf(hardest)) : undefined,
       mostWorrying: worst ? (worst === "none" ? "nothing" : titleOf(worst)) : undefined,
     };
@@ -165,6 +216,7 @@ export default function Stage2({
       blockBelief,
       opened,
       qas,
+      whys,
       hardest,
       worst,
       ms: Date.now() - started.current,
@@ -275,6 +327,13 @@ export default function Stage2({
                     ))}
                   </div>
                 </div>
+                {whyFor[key(b.id, open.text)] && (
+                  <WhyBox
+                    w={whyFor[key(b.id, open.text)]}
+                    onAnswer={(a, d) => answerWhy(key(b.id, open.text), a, d)}
+                    onSkip={() => skipWhy(key(b.id, open.text))}
+                  />
+                )}
                 <span className="lbl">Ask the developer a question</span>
                 <div className="sugg">
                   {SUGGESTED.map((q) => (
@@ -307,6 +366,9 @@ export default function Stage2({
                 </button>
               ))}
             </div>
+            {whyFor[`block::${b.id}`] && (
+              <WhyBox w={whyFor[`block::${b.id}`]} onAnswer={(a, d) => answerWhy(`block::${b.id}`, a, d)} onSkip={() => skipWhy(`block::${b.id}`)} />
+            )}
           </section>
         );
       })}
@@ -392,6 +454,45 @@ function AskBox({ onSubmit }: { onSubmit: (q: string, dictated: boolean) => void
           Ask
         </button>
       </div>
+    </div>
+  );
+}
+
+function WhyBox({ w, onAnswer, onSkip }: { w: WhyPrompt; onAnswer: (a: string, dictated: boolean) => void; onSkip: () => void }) {
+  const [text, setText] = useState("");
+  const [dictated, setDictated] = useState(false);
+  if (w.state === "skipped") return null;
+  if (w.state === "answered")
+    return (
+      <div className="why done">
+        <span className="lbl">{w.question}</span> <span>“{w.answer}”</span>
+      </div>
+    );
+  return (
+    <div className="why">
+      <p className="why-q">{w.question}</p>
+      <div className="ask-row">
+        <input
+          className="chat-in"
+          value={text}
+          autoFocus
+          placeholder="A few words is fine"
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && text.trim() && onAnswer(text.trim(), dictated)}
+        />
+        <Dictate
+          onText={(t) => {
+            setText((x) => (x ? x + " " : "") + t);
+            setDictated(true);
+          }}
+        />
+        <button className="primary small" disabled={!text.trim()} onClick={() => onAnswer(text.trim(), dictated)}>
+          Send
+        </button>
+      </div>
+      <button className="link skip" onClick={onSkip}>
+        Skip
+      </button>
     </div>
   );
 }

@@ -74,6 +74,13 @@ export default function Stage1({ onDone }: { onDone: (a: Stage1Answers) => void 
     }
   }
 
+  function choose(i: number, j: 0 | 1, layoutUsed: string) {
+    const c = [...choices];
+    c[i] = j;
+    setChoices(c);
+    track("s1", "conjoint_choice", `task_${i}`, { chosen: j, profile: tasks[i][j], layout: layoutUsed, ms: Date.now() - shownAt.current });
+  }
+
   function pickTrade(id: string, value: string) {
     setTrade((t) => ({ ...t, [id]: value }));
     track("s1", "answer", id, { value, shownFirst: layout.tradeFlip[id] ? "b" : "a", ms: Date.now() - shownAt.current });
@@ -127,12 +134,7 @@ export default function Stage1({ onDone }: { onDone: (a: Stage1Answers) => void 
               <button
                 key={j}
                 className={`proposal ${choices[step.i] === j ? "on" : ""}`}
-                onClick={() => {
-                  const c = [...choices];
-                  c[step.i] = j as 0 | 1;
-                  setChoices(c);
-                  track("s1", "conjoint_choice", `task_${step.i}`, { chosen: j, profile: p, ms: Date.now() - shownAt.current });
-                }}
+                onClick={() => choose(step.i, j as 0 | 1, "desktop")}
               >
                 <span className="proposal-name">Proposal {j === 0 ? "A" : "B"}</span>
                 {layout.picTop && <DCPicture p={p} id={`${step.i}-${j}`} />}
@@ -153,6 +155,54 @@ export default function Stage1({ onDone }: { onDone: (a: Stage1Answers) => void 
               </button>
             ))}
           </div>
+
+          {/* Phone layout: one comparison table, A and B side by side */}
+          {(() => {
+            const pair = tasks[step.i];
+            const rows = layout.attrOrder.filter((id) => pair[0][id] !== pair[1][id]);
+            const sel = choices[step.i];
+            const pics = (
+              <div className="cmp-pics">
+                {pair.map((p, j) => (
+                  <button key={j} className={`cmp-pic ${sel === j ? "on" : ""}`} onClick={() => choose(step.i, j as 0 | 1, "phone")}>
+                    <DCPicture p={p} id={`m${step.i}-${j}`} />
+                  </button>
+                ))}
+              </div>
+            );
+            return (
+              <div className="compare">
+                <div className="cmp-names">
+                  <span className={sel === 0 ? "on" : ""}>Proposal A</span>
+                  <span className={sel === 1 ? "on" : ""}>Proposal B</span>
+                </div>
+                {layout.picTop && pics}
+                {rows.map((id) => {
+                  const a = ATTRIBUTES.find((x) => x.id === id)!;
+                  return (
+                    <div key={id} className="cmp-row">
+                      <div className="cmp-label">{a.label}</div>
+                      <div className="cmp-vals">
+                        {pair.map((p, j) => (
+                          <span key={j} className={sel === j ? "on" : ""}>
+                            {levelLabel(id, p[id])}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+                {!layout.picTop && pics}
+                <div className="cmp-choose">
+                  {[0, 1].map((j) => (
+                    <button key={j} className={`opt ${sel === j ? "on" : ""}`} onClick={() => choose(step.i, j as 0 | 1, "phone")}>
+                      Choose {j === 0 ? "A" : "B"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
           <div className="nav">
             <button className="primary" disabled={choices[step.i] === undefined} onClick={next}>
               Next
