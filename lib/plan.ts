@@ -247,6 +247,10 @@ export const INTRO_VARIANTS: Record<string, { headline: string; sub: string }> =
 export function planFactsText() {
   return [
     `Developer: ${DEVELOPER.name} (hypothetical, for research). Spokesperson: ${DEVELOPER.spokesperson}.`,
-    ...BLOCKS.map((b) => `${b.title}: ${b.claim} ${b.detail}`),
+    ...BLOCKS.map(
+      (b) =>
+        `${b.title}: ${b.claim} ${b.detail}` +
+        (b.terms?.length ? ` Details: ${b.terms.map((t) => `${t.text}: ${t.info}`).join(" ")}` : "")
+    ),
   ].join("\n");
 }

@@ -30,6 +30,10 @@ Without the optional keys the whole flow still runs: questions get a holding ans
 
 ## ElevenLabs agent setup
 
+An agent already exists: **Dana Fontenot - Pointe Coupee study** (`agent_7201m9tqmmrrfyb8a5v65872ktj5`), voice Leah, overrides on for prompt and first message, 200-second limit. To use it, set `ELEVENLABS_AGENT_ID` to that ID and `NEXT_PUBLIC_STAGE3_MODE=voice`, then redeploy. The agent is public, so no API key is needed; add `ELEVENLABS_API_KEY` and turn on authentication in ElevenLabs if you want to lock it down.
+
+To set up a new one:
+
 Pick one of two modes.
 
 **`override` (default):** the app sends the whole system prompt and the first message, built from the respondent's answers.
