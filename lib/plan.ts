@@ -15,7 +15,7 @@ export const RESEARCHER = {
   role: "a researcher gathering local residents' views on the plan",
 };
 
-export const PLAN_TITLE = "The Pointe Coupee Data Campus";
+export const PLAN_TITLE = "The Pointe Coupee Data Campus (hypothetical)";
 
 export type Block = {
   id: string;
@@ -252,7 +252,7 @@ export const INTRO_VARIANTS: Record<string, { headline: string; sub: string }> =
 
 export function planFactsText() {
   return [
-    `Developer: ${DEVELOPER.name} (hypothetical, for research).`,
+    `IMPORTANT: This is a HYPOTHETICAL plan written for a research study. It is not a real proposal. ${DEVELOPER.name} is a fictional developer.`,
     ...BLOCKS.map(
       (b) =>
         `${b.title}: ${b.claim} ${b.detail}` +

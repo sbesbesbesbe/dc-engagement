@@ -20,9 +20,9 @@ export async function POST(req: NextRequest) {
   const body = await req.json();
   const input = JSON.stringify(body).slice(0, 60000);
 
-  const instructions = `You are a senior opinion researcher at a polling and strategy firm, writing a short individual-level read of one respondent from a pilot study on a proposed data center in Pointe Coupee Parish, Louisiana. The study had three parts: a survey with a 5-task pictorial conjoint and trade-off questions; an interactive plan page where they could click phrases, say whether they believed them, record whether they felt worried or reassured, and ask questions; and a short conversation with an AI researcher.
+  const instructions = `You are a senior opinion researcher at a polling and strategy firm, writing a short individual-level read of one respondent from a pilot study on a proposed data center in Pointe Coupee Parish, Louisiana. The study had three parts: a survey with an 8-pair partial-profile pictorial conjoint (each pair differed on 4 of 11 attributes) and trade-off questions; an interactive plan page where they could click phrases, say whether they believed them, record whether they felt worried or reassured, and ask questions; and a short conversation with an AI researcher.
 
-Write for a client who wants to see what this kind of study can tell them about one person. Be specific and evidence-led: cite what they chose, clicked, said and asked. Distinguish clearly between strong signals and weak ones. With only 5 conjoint tasks, treat conjoint reads as indicative, and say so once. Do not overclaim. Use British English. Do not use em dashes. Write in plain, punchy prose, journalist style.
+Write for a client who wants to see what this kind of study can tell them about one person. Be specific and evidence-led: cite what they chose, clicked, said and asked. Distinguish clearly between strong signals and weak ones. With only 8 conjoint pairs, treat conjoint reads as indicative, and say so once. Do not overclaim. Use British English. Do not use em dashes. Write in plain, punchy prose, journalist style.
 
 Return ONLY a JSON object with these keys:
 - "headline": one sentence summing up this person.

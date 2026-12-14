@@ -121,7 +121,7 @@ export default function Stage1({ onDone }: { onDone: (a: Stage1Answers) => void 
             Comparing proposals {step.i + 1} of {tasks.length}
           </p>
           <h2>If a data center were built near you, which of these two would you rather see built?</h2>
-          <p className="muted">Look at both carefully. They differ in several ways.</p>
+          <p className="muted">The highlighted rows are where they differ. Everything else is the same for both.</p>
           <div className="pair">
             {tasks[step.i].map((p, j) => (
               <button
@@ -139,8 +139,9 @@ export default function Stage1({ onDone }: { onDone: (a: Stage1Answers) => void 
                 <dl>
                   {layout.attrOrder.map((id) => {
                     const a = ATTRIBUTES.find((x) => x.id === id)!;
+                    const differs = tasks[step.i][0][a.id] !== tasks[step.i][1][a.id];
                     return (
-                      <div key={a.id}>
+                      <div key={a.id} className={differs ? "differs" : "same"}>
                         <dt>{a.label}</dt>
                         <dd>{levelLabel(a.id, p[a.id])}</dd>
                       </div>

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import DCPicture from "./DCPicture";
 import { Stage1Answers, Signals, Stage2Summary } from "@/lib/profile";
 import { conjointStats, chosenProfilesText } from "@/lib/analysis";
-import { ATTRIBUTES, CONCERN_OPTIONS, TRADEOFFS, levelLabel } from "@/lib/survey";
+import { ATTRIBUTES, CONCERN_OPTIONS, TRADEOFFS, levelLabel, N_TASKS, N_VARY } from "@/lib/survey";
 import { track } from "@/lib/track";
 import type { Report as ReportT } from "@/app/api/report/route";
 
@@ -111,7 +111,7 @@ export default function Report({
                 </div>
               ))}
             </div>
-            <p className="muted small">Based on 5 choices, so indicative only.</p>
+            <p className="muted small">Based on {s1.choices.length} choices, so indicative only.</p>
           </div>
           <div>
             <p className="lbl">Their preferred design, built from their choices</p>
@@ -187,7 +187,7 @@ export default function Report({
         <pre>{brief}</pre>
       </details>
 
-      <p className="muted small">Survey answers, every click and the conversation are saved for analysis. Attribute list: {ATTRIBUTES.length} attributes, 5 tasks.</p>
+      <p className="muted small">Survey answers, every click and the conversation are saved for analysis. Conjoint design: {ATTRIBUTES.length} attributes, {N_TASKS} pairs, {N_VARY} attributes varying per pair.</p>
     </div>
   );
 }

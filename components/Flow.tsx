@@ -7,6 +7,7 @@ import Stage3 from "./Stage3";
 import Report from "./Report";
 import { Stage1Answers, Signals, Stage2Summary, buildBrief, computeSignals, pickIntro, tailorBlocks } from "@/lib/profile";
 import { initTracker, track, flush } from "@/lib/track";
+import { conjointStats } from "@/lib/analysis";
 import { Block } from "@/lib/plan";
 
 type S = "intro" | "s1" | "s2" | "s3" | "report";
@@ -50,6 +51,9 @@ export default function Flow() {
 
   function doneS1(a: Stage1Answers) {
     const signals = computeSignals(a);
+    const cs = conjointStats(a);
+    signals.importance = Object.fromEntries(cs.attrs.map((x) => [x.id, x.importance]));
+    signals.idealSite = cs.ideal;
     const t = tailorBlocks(signals);
     const intro = pickIntro(signals);
     setS1(a);
@@ -89,7 +93,7 @@ export default function Flow() {
             a proposal and tell us what you make of it. Finally, a short {VOICE_ON ? "spoken" : "chat"} conversation about the plan with an AI that plays the developer.
           </p>
           <p className="muted">
-            Your answers are anonymous and used for research only. The proposal is hypothetical. {VOICE_ON ? "The last part uses your microphone if you agree; you can type instead." : ""}
+            Your answers are anonymous and used for research only. The proposal you will read is hypothetical: it is not a real plan, and it is set in Pointe Coupee only to make it feel concrete. {VOICE_ON ? "The last part uses your microphone if you agree; you can type instead." : ""}
           </p>
           <button
             className="primary big"

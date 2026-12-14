@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState } from "react";
-import { Block, DEVELOPER, PLAN_TITLE } from "@/lib/plan";
+import { Block, DEVELOPER } from "@/lib/plan";
 import { Stage2Summary } from "@/lib/profile";
 import { track } from "@/lib/track";
 import Dictate from "./Dictate";
@@ -212,10 +212,13 @@ export default function Stage2({
   return (
     <div className="plan">
       <header className="plan-hero">
-        <p className="eyebrow">{DEVELOPER.name} · Proposal</p>
+        <p className="eyebrow">Hypothetical proposal · written for research</p>
         <h1>{intro.headline}</h1>
         <p>{intro.sub}</p>
-        <p className="hypo">{PLAN_TITLE}. This is a hypothetical proposal written for research purposes.</p>
+        <p className="hypo-banner">
+          <strong>This is not a real proposal.</strong> It&apos;s a made-up plan written for a research study, set in Pointe Coupee so it
+          feels concrete. {DEVELOPER.name} is a fictional developer and nothing will be built because of this page.
+        </p>
       </header>
 
       <div className="guide">
@@ -291,7 +294,7 @@ export default function Stage2({
                 </p>
                 <p className="qa-a">{q.a ?? "…"}</p>
                 <span className="qa-by">
-                  {DEVELOPER.role}
+                  {DEVELOPER.role} (fictional)
                 </span>
               </div>
             ))}

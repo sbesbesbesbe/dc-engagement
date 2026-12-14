@@ -1,7 +1,7 @@
 import { ATTRIBUTES, Profile, levelLabel } from "./survey";
 import { Stage1Answers } from "./profile";
 
-// Individual-level conjoint read. With 5 tasks per person this is indicative
+// Individual-level conjoint read. With 8 partial-profile pairs per person this is indicative
 // only: it shows which attributes consistently tracked their choices, not
 // precise utilities. Attributes that rarely differed get shrunk towards zero.
 

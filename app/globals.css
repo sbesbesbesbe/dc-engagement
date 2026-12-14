@@ -204,3 +204,8 @@ button { font: inherit; cursor: pointer; }
 .brief summary { cursor: pointer; font-weight: 600; }
 .brief pre { white-space: pre-wrap; font: inherit; font-size: 0.88rem; color: #3b4449; margin: 12px 0 0; }
 @media (max-width: 640px) { .two-col { grid-template-columns: 1fr; } .facts { grid-template-columns: repeat(2, 1fr); } }
+
+.proposal dl div.differs { background: #fff6dc; border-top-color: #f1e2b3; margin: 0 -6px; padding-left: 6px; padding-right: 6px; }
+.proposal dl div.same { opacity: 0.55; }
+
+.hypo-banner { margin: 16px 0 0; padding: 10px 14px; border-radius: 8px; background: rgba(255,255,255,0.12); color: #f3efe6; font-size: 0.92rem; }

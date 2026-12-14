@@ -185,7 +185,12 @@ export const ATTRIBUTES: Attribute[] = [
   },
 ];
 
-export const N_TASKS = 5;
+// Partial-profile design: each pair differs on only N_VARY attributes and is
+// identical on the rest. Fewer differences per pair means less reading, so we
+// can ask more pairs (N_TASKS) and get a steadier read on each person. Which
+// attributes vary is balanced across the pairs so each varies about equally often.
+export const N_TASKS = 8;
+export const N_VARY = 4;
 
 export type Profile = Record<string, string>; // attribute id -> level value
 
@@ -193,26 +198,53 @@ function pick<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
-function randomProfile(): Profile {
-  const p: Profile = {};
-  for (const a of ATTRIBUTES) p[a.id] = pick(a.levels).value;
-  // Plausibility restriction: a site a quarter of a mile from homes cannot be
-  // hidden from roads or only visible when driving out of town.
-  if (p.distance === "quarter_mile" && (p.visibility === "hidden" || p.visibility === "drive_out")) {
-    p.visibility = pick(["from_homes", "main_road"]);
+function shuffle<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
   }
-  // And a site 10 miles away is not visible from homes nearby.
-  if (p.distance === "ten_miles" && p.visibility === "from_homes") {
-    p.visibility = pick(["main_road", "drive_out", "hidden"]);
-  }
+  return a;
+}
+
+function plausible(p: Profile) {
+  // A site a quarter of a mile from homes cannot be hidden from roads or only
+  // visible when driving out of town; one 10 miles away is not visible from homes.
+  if (p.distance === "quarter_mile" && (p.visibility === "hidden" || p.visibility === "drive_out")) p.visibility = pick(["from_homes", "main_road"]);
+  if (p.distance === "ten_miles" && p.visibility === "from_homes") p.visibility = pick(["main_road", "drive_out", "hidden"]);
   return p;
 }
 
-export function makeTasks(n = N_TASKS): [Profile, Profile][] {
+function randomProfile(): Profile {
+  const p: Profile = {};
+  for (const a of ATTRIBUTES) p[a.id] = pick(a.levels).value;
+  return plausible(p);
+}
+
+export function makeTasks(n = N_TASKS, vary = N_VARY): [Profile, Profile][] {
+  const ids = ATTRIBUTES.map((a) => a.id);
+  let pool: string[] = [];
   const tasks: [Profile, Profile][] = [];
-  while (tasks.length < n) {
+  let guard = 0;
+  while (tasks.length < n && guard++ < 500) {
+    // Draw the attributes to vary from a balanced pool, without repeats in a pair.
+    const chosen: string[] = [];
+    while (chosen.length < vary) {
+      if (!pool.length) pool = shuffle(ids);
+      const i = pool.findIndex((id) => !chosen.includes(id));
+      if (i < 0) {
+        pool = shuffle(ids).concat(pool);
+        continue;
+      }
+      chosen.push(pool.splice(i, 1)[0]);
+    }
     const a = randomProfile();
-    const b = randomProfile();
+    const b: Profile = { ...a };
+    for (const id of chosen) {
+      const levels = ATTRIBUTES.find((x) => x.id === id)!.levels.filter((l) => l.value !== a[id]);
+      b[id] = pick(levels).value;
+    }
+    plausible(b);
     if (JSON.stringify(a) !== JSON.stringify(b)) tasks.push([a, b]);
   }
   return tasks;

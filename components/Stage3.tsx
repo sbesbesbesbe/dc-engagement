@@ -7,7 +7,7 @@ import { agentInstructions } from "@/lib/profile";
 import { track, flush } from "@/lib/track";
 
 const LIMIT_S = 180;
-const OPENING = "I'm gathering people's views on the plan you just read. What worries you about it? Talk me through it.";
+const OPENING = "I'm an AI researcher, gathering people's views on the made-up plan you just read. What worries you about it? Talk me through it.";
 // "override" (default): the app sends the whole prompt and first message to the agent.
 // "variables": the agent's own prompt is used, with {{respondent_brief}} and {{plan_facts}} filled in.
 const EL_MODE = process.env.NEXT_PUBLIC_ELEVENLABS_MODE || "override";
@@ -157,7 +157,7 @@ export default function Stage3({ brief, onDone }: { brief: string; onDone: (turn
       <p className="eyebrow">Last step</p>
       <h2>A short conversation with {RESEARCHER.name}</h2>
       <p className="muted">
-        {RESEARCHER.name} is an AI researcher who wants to hear what you think of the plan, in your own words.{" "}
+        {RESEARCHER.name} is an AI researcher. She doesn&apos;t work for any developer, and the plan you read is hypothetical. She wants to hear what you think of it, in your own words.{" "}
         {mode === "text" ? "Type your replies in the chat." : "You'll talk out loud."} It lasts up to three minutes. Say whatever you really think.
       </p>
 
