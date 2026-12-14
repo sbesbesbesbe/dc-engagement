@@ -11,6 +11,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     database: dbConfigured() ? "connected" : "not configured",
     llm_provider: llmProvider()?.provider ?? "none",
+    claude_key_source: process.env.STUDY_CLAUDE_KEY ? "STUDY_CLAUDE_KEY" : process.env.ANTHROPIC_API_KEY ? "ANTHROPIC_API_KEY" : "none",
     llm_model:
       llmProvider()?.provider === "openai"
         ? process.env.OPENAI_MODEL || "gpt-5-mini (default)"

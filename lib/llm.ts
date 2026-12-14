@@ -8,7 +8,9 @@ type Msg = { role: "user" | "assistant"; content: string };
 export let lastLlmError = "";
 
 export function llmProvider() {
-  const anth = process.env.ANTHROPIC_API_KEY?.trim();
+  // STUDY_CLAUDE_KEY wins, so a project's own key overrides any ANTHROPIC_API_KEY
+  // that Vercel or an integration injects at team or system level.
+  const anth = process.env.STUDY_CLAUDE_KEY?.trim() || process.env.ANTHROPIC_API_KEY?.trim();
   const oai = process.env.OPENAI_API_KEY?.trim();
   if (anth) return { provider: "anthropic" as const, key: anth };
   if (oai?.startsWith("sk-ant-")) return { provider: "anthropic" as const, key: oai };

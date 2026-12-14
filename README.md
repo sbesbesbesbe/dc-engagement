@@ -20,7 +20,8 @@ Every interaction is saved as one row in a Postgres `events` table, keyed by ses
 | `ELEVENLABS_API_KEY` | Used on the server to get a signed URL. Not needed if the agent is public. | For private agents |
 | `NEXT_PUBLIC_STAGE3_MODE` | `text` (default) runs Stage 3 as a chat window. Set to `voice` to switch on the ElevenLabs agent. | No |
 | `NEXT_PUBLIC_ELEVENLABS_MODE` | `override` (default) or `variables`. See below. | No |
-| `ANTHROPIC_API_KEY` | Claude key. Answers "Ask about this" questions and runs the Stage 3 chat. | Recommended |
+| `STUDY_CLAUDE_KEY` | Your own Claude key. Takes priority over `ANTHROPIC_API_KEY` (useful if Vercel already injects one). | Recommended |
+| `ANTHROPIC_API_KEY` | Claude key (fallback). Answers "Ask about this" questions and runs the Stage 3 chat. | Recommended |
 | `ANTHROPIC_MODEL` | Defaults to `claude-sonnet-5-5`. `claude-haiku-5-5` is faster and cheaper. | No |
 | `OPENAI_API_KEY` / `OPENAI_MODEL` | Alternative to Claude. Only used if no Anthropic key is set. | No |
 | `ADMIN_KEY` | Any long random string. Protects the data export. | For export |
