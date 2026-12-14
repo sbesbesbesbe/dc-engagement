@@ -18,7 +18,7 @@ export function llmProvider() {
   return null;
 }
 
-export async function llm(instructions: string, input: Msg[]) {
+export async function llm(instructions: string, input: Msg[], maxTokens = 600) {
   const p = llmProvider();
   if (!p) {
     lastLlmError = "No ANTHROPIC_API_KEY or OPENAI_API_KEY set in this deployment";
@@ -26,7 +26,7 @@ export async function llm(instructions: string, input: Msg[]) {
     return null;
   }
   try {
-    const out = p.provider === "anthropic" ? await claude(p.key, instructions, input) : await openai(p.key, instructions, input);
+    const out = p.provider === "anthropic" ? await claude(p.key, instructions, input, maxTokens) : await openai(p.key, instructions, input);
     lastLlmError = "";
     return out;
   } catch (e) {
@@ -36,7 +36,7 @@ export async function llm(instructions: string, input: Msg[]) {
   }
 }
 
-async function claude(key: string, system: string, input: Msg[]) {
+async function claude(key: string, system: string, input: Msg[], maxTokens = 600) {
   const model = process.env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-5-5";
   // Claude needs the conversation to start with a user turn and alternate.
   const msgs: Msg[] = [];
@@ -49,7 +49,7 @@ async function claude(key: string, system: string, input: Msg[]) {
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({ model, max_tokens: 600, system, messages: msgs }),
+    body: JSON.stringify({ model, max_tokens: maxTokens, system, messages: msgs }),
   });
   if (!r.ok) throw new Error(`Claude ${r.status} (model ${model}): ${(await r.text()).slice(0, 500)}`);
   const data = await r.json();

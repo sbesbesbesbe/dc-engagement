@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
 import Stage1 from "./Stage1";
 import Stage2 from "./Stage2";
 import Stage3 from "./Stage3";
+import Report from "./Report";
 import { Stage1Answers, Signals, Stage2Summary, buildBrief, computeSignals, pickIntro, tailorBlocks } from "@/lib/profile";
 import { initTracker, track, flush } from "@/lib/track";
 import { Block } from "@/lib/plan";
 
-type S = "intro" | "s1" | "s2" | "s3" | "done";
+type S = "intro" | "s1" | "s2" | "s3" | "report";
 
 export default function Flow() {
   const [stage, setStage] = useState<S>("intro");
@@ -17,6 +18,8 @@ export default function Flow() {
   const [sig, setSig] = useState<Signals | null>(null);
   const [tailored, setTailored] = useState<{ blocks: Block[]; scores: Record<string, number>; intro: ReturnType<typeof pickIntro> } | null>(null);
   const [brief, setBrief] = useState("");
+  const [s2sum, setS2sum] = useState<Stage2Summary | null>(null);
+  const [turns, setTurns] = useState<{ role: "agent" | "user"; text: string; t: number }[]>([]);
   const [VOICE_ON, setVoiceOn] = useState(false);
   useEffect(() => {
     fetch("/api/config")
@@ -58,20 +61,25 @@ export default function Flow() {
   }
 
   function doneS2(sum: Stage2Summary) {
+    setS2sum(sum);
     const b = buildBrief(s1!, sig!, sum);
     setBrief(b);
     flush();
     setStage("s3");
   }
 
-  function doneS3() {
-    setStage("done");
+  function doneS3(t: { role: "agent" | "user"; text: string; t: number }[]) {
+    setTurns(t);
     const url = process.env.NEXT_PUBLIC_COMPLETE_URL;
-    if (url) setTimeout(() => (window.location.href = url.replace("{pid}", encodeURIComponent(pid || ""))), 2500);
+    if (url) {
+      window.location.href = url.replace("{pid}", encodeURIComponent(pid || ""));
+      return;
+    }
+    setStage("report");
   }
 
   return (
-    <main className={stage === "s2" ? "wide" : ""}>
+    <main className={stage === "s2" || stage === "report" ? "wide" : ""}>
       {stage === "intro" && (
         <div className="card intro">
           <p className="eyebrow">Research study</p>
@@ -97,12 +105,7 @@ export default function Flow() {
       {stage === "s1" && <Stage1 onDone={doneS1} />}
       {stage === "s2" && tailored && <Stage2 blocks={tailored.blocks} scores={tailored.scores} intro={tailored.intro} onDone={doneS2} />}
       {stage === "s3" && <Stage3 brief={brief} onDone={doneS3} />}
-      {stage === "done" && (
-        <div className="card intro">
-          <h1>Thank you</h1>
-          <p>That&apos;s everything. Your answers have been recorded.</p>
-        </div>
-      )}
+      {stage === "report" && s1 && sig && <Report s1={s1} sig={sig} s2={s2sum} turns={turns} brief={brief} />}
     </main>
   );
 }

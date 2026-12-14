@@ -9,7 +9,7 @@ export async function POST(req: NextRequest) {
   if (!q) return NextResponse.json({ error: "empty" }, { status: 400 });
   const block = BLOCKS.find((b) => b.id === blockId);
 
-  const instructions = `You are ${DEVELOPER.spokesperson}, ${DEVELOPER.role}, answering a resident's written question about a proposed data campus in Pointe Coupee Parish, Louisiana.
+  const instructions = `You are the community team at ${DEVELOPER.name}, the developer, answering a resident's written question about a proposed data campus in Pointe Coupee Parish, Louisiana.
 Answer in two to four plain sentences. Be honest and specific. Use only the facts in the plan below. If the plan does not cover it, say so plainly and say it is a fair question you will take back to the team. Never invent numbers or promises.
 
 The plan:

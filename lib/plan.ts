@@ -5,8 +5,14 @@
 
 export const DEVELOPER = {
   name: "Bayou Compute Partners",
-  spokesperson: "Dana Fontenot",
-  role: "Community Liaison, Bayou Compute Partners",
+  spokesperson: "the community team",
+  role: "Community team, Bayou Compute Partners",
+};
+
+// The Stage 3 interviewer: a neutral researcher, not the developer.
+export const RESEARCHER = {
+  name: "Dana",
+  role: "a researcher gathering local residents' views on the plan",
 };
 
 export const PLAN_TITLE = "The Pointe Coupee Data Campus";
@@ -246,7 +252,7 @@ export const INTRO_VARIANTS: Record<string, { headline: string; sub: string }> =
 
 export function planFactsText() {
   return [
-    `Developer: ${DEVELOPER.name} (hypothetical, for research). Spokesperson: ${DEVELOPER.spokesperson}.`,
+    `Developer: ${DEVELOPER.name} (hypothetical, for research).`,
     ...BLOCKS.map(
       (b) =>
         `${b.title}: ${b.claim} ${b.detail}` +

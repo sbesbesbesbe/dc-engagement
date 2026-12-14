@@ -272,7 +272,7 @@ export default function Stage2({
                     ))}
                   </div>
                 </div>
-                <span className="lbl">Ask {DEVELOPER.spokesperson.split(" ")[0]} a question</span>
+                <span className="lbl">Ask the developer a question</span>
                 <div className="sugg">
                   {SUGGESTED.map((q) => (
                     <button key={q} className="chip" onClick={() => ask(b.id, open.text, q, false, true)}>
@@ -291,7 +291,7 @@ export default function Stage2({
                 </p>
                 <p className="qa-a">{q.a ?? "…"}</p>
                 <span className="qa-by">
-                  {DEVELOPER.spokesperson}, {DEVELOPER.role}
+                  {DEVELOPER.role}
                 </span>
               </div>
             ))}

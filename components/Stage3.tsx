@@ -2,19 +2,19 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Conversation } from "@elevenlabs/client";
-import { DEVELOPER, planFactsText } from "@/lib/plan";
+import { RESEARCHER, planFactsText } from "@/lib/plan";
 import { agentInstructions } from "@/lib/profile";
 import { track, flush } from "@/lib/track";
 
 const LIMIT_S = 180;
-const OPENING = "What worries you about this data center plan? Talk me through it.";
+const OPENING = "I'm gathering people's views on the plan you just read. What worries you about it? Talk me through it.";
 // "override" (default): the app sends the whole prompt and first message to the agent.
 // "variables": the agent's own prompt is used, with {{respondent_brief}} and {{plan_facts}} filled in.
 const EL_MODE = process.env.NEXT_PUBLIC_ELEVENLABS_MODE || "override";
 
 type Turn = { role: "agent" | "user"; text: string; t: number };
 
-export default function Stage3({ brief, onDone }: { brief: string; onDone: () => void }) {
+export default function Stage3({ brief, onDone }: { brief: string; onDone: (turns: { role: "agent" | "user"; text: string; t: number }[]) => void }) {
   const [mode, setMode] = useState<"loading" | "voice" | "text">("loading");
   const [conn, setConn] = useState<{ signedUrl?: string; agentId?: string }>({});
   const [status, setStatus] = useState<"idle" | "connecting" | "live" | "ended">("idle");
@@ -72,9 +72,9 @@ export default function Stage3({ brief, onDone }: { brief: string; onDone: () =>
       startedAt.current = Date.now();
       convo.current = await Conversation.startSession({
         ...(base as { signedUrl: string }),
-        dynamicVariables: { respondent_brief: brief, plan_facts: planFactsText(), spokesperson: DEVELOPER.spokesperson },
+        dynamicVariables: { respondent_brief: brief, plan_facts: planFactsText(), spokesperson: RESEARCHER.name },
         ...(EL_MODE === "override"
-          ? { overrides: { agent: { prompt: { prompt: full }, firstMessage: `Hi, I'm ${DEVELOPER.spokesperson.split(" ")[0]}. ${OPENING}` } } }
+          ? { overrides: { agent: { prompt: { prompt: full }, firstMessage: `Hi, I'm ${RESEARCHER.name}. ${OPENING}` } } }
           : {}),
         onConnect: ({ conversationId }) => {
           setStatus("live");
@@ -118,7 +118,7 @@ export default function Stage3({ brief, onDone }: { brief: string; onDone: () =>
   async function startText() {
     setStatus("live");
     startedAt.current = Date.now();
-    const opening = `Hi, I'm ${DEVELOPER.spokesperson.split(" ")[0]}. ${OPENING}`;
+    const opening = `Hi, I'm ${RESEARCHER.name}. ${OPENING}`;
     history.current = [{ role: "assistant", content: opening }];
     addTurn("agent", opening);
   }
@@ -147,7 +147,7 @@ export default function Stage3({ brief, onDone }: { brief: string; onDone: () =>
   function finish() {
     track("s3", "stage3_complete", null, { turns, mode });
     flush();
-    onDone();
+    onDone(turns);
   }
 
   const mm = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
@@ -155,9 +155,9 @@ export default function Stage3({ brief, onDone }: { brief: string; onDone: () =>
   return (
     <div className="card">
       <p className="eyebrow">Last step</p>
-      <h2>A short conversation with {DEVELOPER.spokesperson}</h2>
+      <h2>A short conversation with {RESEARCHER.name}</h2>
       <p className="muted">
-        {DEVELOPER.spokesperson} is an AI playing the developer&apos;s community liaison. They want to hear what you think of the plan.{" "}
+        {RESEARCHER.name} is an AI researcher who wants to hear what you think of the plan, in your own words.{" "}
         {mode === "text" ? "Type your replies in the chat." : "You'll talk out loud."} It lasts up to three minutes. Say whatever you really think.
       </p>
 
@@ -187,7 +187,7 @@ export default function Stage3({ brief, onDone }: { brief: string; onDone: () =>
           {status === "live" && (
             <div className="live">
               {mode === "voice" && <span className={`orb ${speaking ? "speaking" : ""}`} aria-hidden />}
-              <span>{mode === "voice" ? (speaking ? `${DEVELOPER.spokesperson.split(" ")[0]} is speaking` : "Listening…") : "Chatting"}</span>
+              <span>{mode === "voice" ? (speaking ? `${RESEARCHER.name} is speaking` : "Listening…") : "Chatting"}</span>
               <span className="timer">{mm}</span>
               <button className="link" onClick={() => end("user")}>
                 End conversation
@@ -198,12 +198,12 @@ export default function Stage3({ brief, onDone }: { brief: string; onDone: () =>
             {turns.map((t, i) =>
               mode === "text" ? (
                 <div key={i} className={`bubble ${t.role}`}>
-                  {t.role === "agent" && <span className="who">{DEVELOPER.spokesperson}</span>}
+                  {t.role === "agent" && <span className="who">{RESEARCHER.name}</span>}
                   {t.text}
                 </div>
               ) : (
                 <p key={i} className={t.role}>
-                  <b>{t.role === "agent" ? DEVELOPER.spokesperson.split(" ")[0] : "You"}:</b> {t.text}
+                  <b>{t.role === "agent" ? RESEARCHER.name : "You"}:</b> {t.text}
                 </p>
               )
             )}
