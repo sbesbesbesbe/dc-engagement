@@ -76,6 +76,14 @@ export default function Report({
                 <span className="pill core">{report.core_concern}</span>
               </div>
             )}
+            {!!report.underlying_values?.length && (
+              <div>
+                <span className="lbl">Underlying values</span>
+                {report.underlying_values.map((x) => (
+                  <span key={x} className="pill value">{x}</span>
+                ))}
+              </div>
+            )}
             {!!report.open_to?.length && (
               <div>
                 <span className="lbl">Open to</span>
@@ -93,6 +101,7 @@ export default function Report({
               </div>
             )}
           </div>
+          {report.value_ladder && <p className="ladder">{report.value_ladder}</p>}
         </section>
       )}
 

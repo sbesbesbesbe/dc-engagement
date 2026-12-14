@@ -10,6 +10,8 @@ export type Report = {
   conversation: string;
   quotes: string[];
   core_concern: string;
+  underlying_values: string[];
+  value_ladder: string;
   open_to: string[];
   immovable_on: string[];
   overall: string;
@@ -30,10 +32,12 @@ Return ONLY a JSON object with these keys:
 - "plan": 2 to 4 sentences on how they engaged with the plan page: what they explored, believed, distrusted, worried about, asked, and what that indicates.
 - "conversation": 2 to 4 sentences on what came through in the conversation: what matters most, how strongly, and whether any argument shifted them. If there was no conversation, say so.
 - "quotes": up to 3 short verbatim quotes from the respondent's own words in the conversation (empty array if none).
-- "core_concern": a short phrase naming the single thing that matters most to them.
+- "core_concern": a short phrase naming the single surface issue that matters most to them (e.g. "water use").
+- "underlying_values": up to 3 short phrases for the deeper values or fears beneath their view, inferred from how they laddered in conversation and the pattern of their answers (e.g. "distrust of officials and developers", "keeping Pointe Coupee as it is", "fairness: outsiders profit, locals pay"). Only include what the evidence supports.
+- "value_ladder": one line showing the chain from surface concern to underlying value, in the form "surface concern → why it matters → underlying value", using their own words where possible.
 - "open_to": up to 3 short phrases for arguments or features they seemed open to.
 - "immovable_on": up to 3 short phrases for concerns nothing seemed to shift.
-- "overall": a 3 to 5 sentence thematic synthesis pulling the three parts together, ending with what this means for how you would talk to someone like them.`;
+- "overall": a 3 to 5 sentence thematic synthesis pulling the three parts together around the underlying value, saying which arguments touch it and which don't, and ending with what this means for how you would talk to someone like them.`;
 
   const raw = await llm(instructions, [{ role: "user", content: `Respondent data (JSON):\n${input}` }], 2000);
   if (!raw) return NextResponse.json({ error: lastLlmError || "LLM unavailable" }, { status: 502 });

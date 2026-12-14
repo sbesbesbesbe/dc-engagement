@@ -6,7 +6,12 @@ import { RESEARCHER, planFactsText } from "@/lib/plan";
 import { agentInstructions } from "@/lib/profile";
 import { track, flush } from "@/lib/track";
 
-const LIMIT_S = 180;
+const LIMIT_S = 195; // hard stop; the agent is told to wrap up before this
+// Time checks sent to the agent so it closes the conversation itself.
+const WRAP_AT = 140; // ask the closing question
+const CLOSE_AT = 172; // thank and say goodbye
+const WRAP_MSG = "[Time check: about 40 seconds left. Move to your closing question now: ask what the one thing is that decides it for them.]";
+const CLOSE_MSG = "[Time check: about 15 seconds left. Thank them in one short sentence and say goodbye now.]";
 const OPENING = "I'm an AI researcher, gathering people's views on the made-up plan you just read. What worries you about it? Talk me through it.";
 // "override" (default): the app sends the whole prompt and first message to the agent.
 // "variables": the agent's own prompt is used, with {{respondent_brief}} and {{plan_facts}} filled in.
@@ -24,6 +29,7 @@ export default function Stage3({ brief, onDone }: { brief: string; onDone: (turn
   const [err, setErr] = useState("");
   const convo = useRef<Awaited<ReturnType<typeof Conversation.startSession>> | null>(null);
   const startedAt = useRef(0);
+  const sent = useRef({ wrap: false, close: false });
 
   useEffect(() => {
     track("s3", "brief", null, { brief });
@@ -41,8 +47,21 @@ export default function Stage3({ brief, onDone }: { brief: string; onDone: (turn
   useEffect(() => {
     if (status !== "live") return;
     const t = setInterval(() => {
-      const l = LIMIT_S - Math.floor((Date.now() - startedAt.current) / 1000);
+      const elapsed = Math.floor((Date.now() - startedAt.current) / 1000);
+      const l = LIMIT_S - elapsed;
       setLeft(Math.max(0, l));
+      if (mode === "voice" && convo.current) {
+        if (elapsed >= WRAP_AT && !sent.current.wrap) {
+          sent.current.wrap = true;
+          convo.current.sendContextualUpdate(WRAP_MSG);
+          track("s3", "time_check", "wrap", { elapsed });
+        }
+        if (elapsed >= CLOSE_AT && !sent.current.close) {
+          sent.current.close = true;
+          convo.current.sendContextualUpdate(CLOSE_MSG);
+          track("s3", "time_check", "close", { elapsed });
+        }
+      }
       if (l <= 0) end("time_limit");
     }, 500);
     return () => clearInterval(t);
@@ -134,7 +153,7 @@ export default function Stage3({ brief, onDone }: { brief: string; onDone: (turn
       const r = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ brief, messages: history.current }),
+        body: JSON.stringify({ brief, messages: history.current, elapsed: Math.floor((Date.now() - startedAt.current) / 1000) }),
       });
       const { reply } = await r.json();
       history.current.push({ role: "assistant", content: reply });
@@ -150,7 +169,8 @@ export default function Stage3({ brief, onDone }: { brief: string; onDone: (turn
     onDone(turns);
   }
 
-  const mm = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+  const shown = Math.max(0, left - (LIMIT_S - 180));
+  const mm = `${Math.floor(shown / 60)}:${String(shown % 60).padStart(2, "0")}`;
 
   return (
     <div className="card">
