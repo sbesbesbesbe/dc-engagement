@@ -11,7 +11,7 @@ const LIMIT_S = 195;
 const WRAP_AT = 140;
 const CLOSE_AT = 172;
 const WRAP_MSG = "[Time check: about 40 seconds left. Ask whether they could live with this version and what would still need to change.]";
-const CLOSE_MSG = "[Time check: about 15 seconds left. Thank them in one short sentence and say goodbye now.]";
+const CLOSE_MSG = "[Time check: about 15 seconds left. Thank them in one short sentence, say goodbye, then end the call.]";
 
 const SUPPORT = ["Strongly oppose", "Oppose", "Lean oppose", "Unsure", "Lean support", "Support", "Strongly support"];
 
@@ -237,7 +237,7 @@ export default function Stage4({ brief, researcherNotes, onDone }: { brief: stri
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ brief, researcherNotes, design: designRef.current, messages: history.current, elapsed: elapsed() }),
       });
-      const { reply, actions } = await r.json();
+      const { reply, actions, ended } = await r.json();
       const failures: string[] = [];
       for (const a of actions || []) {
         if (!a.ok) {
@@ -250,6 +250,7 @@ export default function Stage4({ brief, researcherNotes, onDone }: { brief: stri
       history.current.push({ role: "assistant", content: reply });
       addTurn("agent", reply);
       if (failures.length) pendingNotes.current.push(`[Your last change did not go through: ${failures.join(" ")}]`);
+      if (ended) setTimeout(() => end("agent_ended"), 1200);
     } finally {
       setWaiting(false);
     }

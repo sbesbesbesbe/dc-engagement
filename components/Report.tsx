@@ -33,7 +33,9 @@ export default function Report({
   const [err, setErr] = useState("");
   const [showTranscript, setShowTranscript] = useState(false);
 
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    setErr("");
     const payload = {
       survey: s1.single,
       top_worries: sig.concerns.map((c) => CONCERN_OPTIONS.find((o) => o.value === c)?.label ?? c),
@@ -72,7 +74,7 @@ export default function Report({
       })
       .catch(() => setErr("Couldn't generate the analysis."));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [attempt]);
 
   const maxImp = Math.max(0.01, ...stats.attrs.map((a) => a.importance));
 
@@ -85,7 +87,14 @@ export default function Report({
       </header>
 
       {!report && !err && <div className="card loading">Analysing the survey, plan page and conversation…</div>}
-      {err && <div className="card error">{err}</div>}
+      {err && (
+        <div className="card error">
+          <p style={{ margin: 0 }}>The written analysis didn&apos;t come through: {err}</p>
+          <button className="link" onClick={() => setAttempt((a) => a + 1)}>
+            Try again
+          </button>
+        </div>
+      )}
 
       {report && (
         <section className="card summary">

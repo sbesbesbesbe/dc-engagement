@@ -46,19 +46,29 @@ async function claude(key: string, system: string, input: Msg[], maxTokens = 600
     if (last && last.role === m.role) last.content += "\n" + m.content;
     else msgs.push({ ...m });
   }
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({ model, max_tokens: maxTokens, system, messages: msgs }),
-  });
-  if (!r.ok) throw new Error(`Claude ${r.status} (model ${model}): ${(await r.text()).slice(0, 500)}`);
-  const data = await r.json();
-  const text = (data.content || [])
-    .filter((c: { type: string }) => c.type === "text")
-    .map((c: { text: string }) => c.text)
-    .join("");
-  if (!text) throw new Error("Claude returned no text");
-  return text as string;
+  // Newer models may think before answering, which uses up the token allowance.
+  // If a reply comes back with no text because it ran out, try once more with more room.
+  let budget = maxTokens;
+  let lastInfo = "";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+      body: JSON.stringify({ model, max_tokens: budget, system, messages: msgs }),
+    });
+    if (!r.ok) throw new Error(`Claude ${r.status} (model ${model}): ${(await r.text()).slice(0, 500)}`);
+    const data = await r.json();
+    const blocks: { type: string; text?: string }[] = data.content || [];
+    const text = blocks
+      .filter((c) => c.type === "text")
+      .map((c) => c.text || "")
+      .join("");
+    if (text.trim()) return text;
+    lastInfo = `stop_reason=${data.stop_reason}; blocks=${blocks.map((b) => b.type).join(",") || "none"}; max_tokens=${budget}`;
+    console.error("Claude returned no text:", lastInfo);
+    budget = Math.min(budget * 4, 16000);
+  }
+  throw new Error(`Claude returned no text (${lastInfo})`);
 }
 
 async function openai(key: string, instructions: string, input: Msg[]) {

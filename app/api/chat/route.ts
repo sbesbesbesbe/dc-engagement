@@ -21,10 +21,13 @@ export async function POST(req: NextRequest) {
   if (!msgs.length) msgs.push({ role: "user", content: "(The resident has just joined. Open the conversation.)" });
   const instructions =
     agentInstructions(String(brief || "").slice(0, 6000), planFactsText()) +
-    "\n\nThis conversation is by text, not voice. Keep replies short." + timeNote;
-  const reply = await llm(instructions, msgs);
+    "\n\nThis conversation is by text, not voice. Keep replies short. You cannot call end_call here: instead, after your goodbye, put [END] on its own final line." + timeNote;
+  const raw = await llm(instructions, msgs);
+  const ended = !!raw && /\[END\]\s*$/.test(raw.trim());
+  const reply = raw ? raw.replace(/\[END\]\s*$/, "").trim() : null;
   return NextResponse.json({
-    reply: reply ?? "Thanks for sharing that. Can you tell me a bit more about what worries you most?",
-    live: reply !== null,
+    reply: reply || "Thanks for sharing that. Can you tell me a bit more about what worries you most?",
+    live: raw !== null,
+    ended,
   });
 }

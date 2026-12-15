@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { llm, lastLlmError } from "@/lib/llm";
 
-export const maxDuration = 60;
+export const maxDuration = 300; // the analysis can take a while
 
 export type Report = {
   headline: string;
@@ -43,7 +43,7 @@ Return ONLY a JSON object with these keys:
 - "triangulation": 2 to 4 sentences comparing the three reads: what their conjoint choices implied, what the researcher conversation found underneath, and what they actually traded in the design session. Say plainly where these agree and where they conflict, and what the conflict suggests.
 - "overall": a 3 to 5 sentence thematic synthesis pulling the three parts together around the underlying value, saying which arguments touch it and which don't, and ending with what this means for how you would talk to someone like them.`;
 
-  const raw = await llm(instructions, [{ role: "user", content: `Respondent data (JSON):\n${input}` }], 2000);
+  const raw = await llm(instructions, [{ role: "user", content: `Respondent data (JSON):\n${input}` }], 6000);
   if (!raw) return NextResponse.json({ error: lastLlmError || "LLM unavailable" }, { status: 502 });
   const m = raw.match(/\{[\s\S]*\}/);
   try {

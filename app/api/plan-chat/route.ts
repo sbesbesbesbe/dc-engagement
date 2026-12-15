@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { llm } from "@/lib/llm";
 import { plannerInstructions } from "@/lib/planner";
-import { Design, PLAN_DESIGN, checkChange, LEVERS } from "@/lib/design";
+import { Design, PLAN_DESIGN, checkChange } from "@/lib/design";
 
 // Text version of the planner. The model replies in plain text and may add
 // change requests on their own lines as: ACTION lever=<id> option=<id>
@@ -22,7 +22,8 @@ export async function POST(req: NextRequest) {
     `\n\nTEXT FORMAT
 You cannot call tools in this text version. To change the design, end your reply with one line per change in exactly this form:
 ACTION lever=<lever id> option=<option id>
-Write your reply as if the change has been made. Only use ids from the options list. Keep replies to one or two short sentences.` +
+Write your reply as if the change has been made. Only use ids from the options list. Keep replies to one or two short sentences.
+You cannot call end_call here: after your goodbye, put [END] on its own final line.` +
     timeNote;
 
   const msgs = (Array.isArray(messages) ? messages : []).slice(-30).map((m: { role: string; content: string }) => ({
@@ -34,6 +35,7 @@ Write your reply as if the change has been made. Only use ids from the options l
   const raw = await llm(instructions, msgs, 500);
   if (!raw) return NextResponse.json({ reply: "Sorry, I lost my train of thought. What would you change first?", actions: [] });
 
+  const ended = /\[END\]\s*$/.test(raw.trim());
   const actions: { lever: string; option: string; ok: boolean; error?: string }[] = [];
   let working = { ...design };
   const lines = raw.split("\n");
@@ -52,7 +54,6 @@ Write your reply as if the change has been made. Only use ids from the options l
       actions.push({ lever: leverId, option: optionId, ok: true });
     }
   }
-  const reply = kept.join("\n").trim() || (actions.length ? "Done." : "Okay.");
-  const valid = LEVERS.length > 0;
-  return NextResponse.json({ reply, actions, valid });
+  const reply = kept.join("\n").replace(/\[END\]\s*$/, "").trim() || (actions.length ? "Done." : "Okay.");
+  return NextResponse.json({ reply, actions, ended });
 }

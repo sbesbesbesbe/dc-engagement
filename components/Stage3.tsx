@@ -11,7 +11,7 @@ const LIMIT_S = 195; // hard stop; the agent is told to wrap up before this
 const WRAP_AT = 140; // ask the closing question
 const CLOSE_AT = 172; // thank and say goodbye
 const WRAP_MSG = "[Time check: about 40 seconds left. Move to your closing question now: ask what the one thing is that decides it for them.]";
-const CLOSE_MSG = "[Time check: about 15 seconds left. Thank them in one short sentence and say goodbye now.]";
+const CLOSE_MSG = "[Time check: about 15 seconds left. Thank them in one short sentence, say goodbye, then end the call.]";
 const OPENING = "I'm an AI researcher, gathering people's views on the made-up plan you just read. What worries you about it? Talk me through it.";
 // "override" (default): the app sends the whole prompt and first message to the agent.
 // "variables": the agent's own prompt is used, with {{respondent_brief}} and {{plan_facts}} filled in.
@@ -155,9 +155,10 @@ export default function Stage3({ brief, onDone }: { brief: string; onDone: (turn
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ brief, messages: history.current, elapsed: Math.floor((Date.now() - startedAt.current) / 1000) }),
       });
-      const { reply } = await r.json();
+      const { reply, ended } = await r.json();
       history.current.push({ role: "assistant", content: reply });
       addTurn("agent", reply);
+      if (ended) setTimeout(() => end("agent_ended"), 1200);
     } finally {
       setWaiting(false);
     }
