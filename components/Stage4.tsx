@@ -29,6 +29,16 @@ export default function Stage4({ brief, researcherNotes, onDone }: { brief: stri
   const [changes, setChanges] = useState<DesignChange[]>([]);
   const [flash, setFlash] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [isPhone, setIsPhone] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 900px)");
+    const set = () => setIsPhone(mq.matches);
+    set();
+    mq.addEventListener("change", set);
+    return () => mq.removeEventListener("change", set);
+  }, []);
 
   const [mode, setMode] = useState<"loading" | "voice" | "text">("loading");
   const [conn, setConn] = useState<{ signedUrl?: string; agentId?: string }>({});
@@ -95,6 +105,11 @@ export default function Stage4({ brief, researcherNotes, onDone }: { brief: stri
     setChanges((c) => [...c, ch]);
     setFlash(leverId);
     setTimeout(() => setFlash(null), 1600);
+    if (by === "planner") {
+      const o = option(leverId, optionId);
+      setToast(`${PLANNER.name} changed ${LEVERS.find((l) => l.id === leverId)?.label} to ${o?.label} · ${remaining(next)} points left`);
+      setTimeout(() => setToast(null), 3500);
+    }
     if (by === "planner" && window.innerWidth > 900) {
       // Bring the changed setting into view inside the plan panel (desktop only, so a phone doesn't jump away from the chat).
       setTimeout(() => document.querySelector(`[data-lever="${leverId}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 50);
@@ -251,8 +266,7 @@ export default function Stage4({ brief, researcherNotes, onDone }: { brief: stri
   const shown = Math.max(0, left - (LIMIT_S - 180));
   const mm = `${Math.floor(shown / 60)}:${String(shown % 60).padStart(2, "0")}`;
 
-  return (
-    <div className="design-wrap">
+  const headEl = (
       <div className="design-head">
         <p className="eyebrow">Conversation 2 of 2 · Hypothetical plan</p>
         <h2>Rework the plan with {PLANNER.name}</h2>
@@ -261,10 +275,8 @@ export default function Stage4({ brief, researcherNotes, onDone }: { brief: stri
           downgrades give points back. Change things yourself, or ask {PLANNER.name}. Move the slider whenever your view changes.
         </p>
       </div>
-
-      <div className="design-grid">
-        <aside className="plan-panel">
-          <DCPicture p={designToProfile(design)} id="design" />
+  );
+  const budgetEl = (
           <div className="budget">
             <div className="budget-top">
               <b>{budgetLeft}</b> of {BUDGET} points left
@@ -274,7 +286,8 @@ export default function Stage4({ brief, researcherNotes, onDone }: { brief: stri
             </div>
             {note && <p className="budget-note">{note}</p>}
           </div>
-
+  );
+  const supportEl = (
           <div className="support">
             <label htmlFor="support">How do you feel about this version of the plan?</label>
             <input
@@ -293,7 +306,8 @@ export default function Stage4({ brief, researcherNotes, onDone }: { brief: stri
               <span>Strongly support</span>
             </div>
           </div>
-
+  );
+  const leversEl = (
           <div className="levers">
             {LEVERS.map((l) => {
               const changed = design[l.id] !== l.plan;
@@ -326,9 +340,9 @@ export default function Stage4({ brief, researcherNotes, onDone }: { brief: stri
               );
             })}
           </div>
-        </aside>
-
-        <section className="design-chat card">
+  );
+  const chatEl = (
+    <>
           {mode === "loading" && <p>Getting ready…</p>}
           {status === "idle" && mode === "voice" && (
             <div className="start">
@@ -399,7 +413,104 @@ export default function Stage4({ brief, researcherNotes, onDone }: { brief: stri
               </button>
             </div>
           )}
+    </>
+  );
+  const changedLevers = LEVERS.filter((l) => design[l.id] !== l.plan);
+
+  if (isPhone) {
+    const lastAgent = [...turns].reverse().find((t) => t.role === "agent");
+    const lastUser = [...turns].reverse().find((t) => t.role === "user");
+    return (
+      <div className="phone-design">
+        {headEl}
+        <div className="pd-bar">
+          <div className="pd-top">
+            <div className="pd-pic">
+              <DCPicture p={designToProfile(design)} id="design-m" />
+            </div>
+            <div className="pd-points">
+              <b>{budgetLeft}</b>
+              <span>of {BUDGET} points left</span>
+            </div>
+          </div>
+          {supportEl}
+        </div>
+
+        <div className="pd-changes">
+          <div className="pd-changes-head">
+            <span className="lbl">Your changes</span>
+            <button className="link" onClick={() => { setSheet(true); track("s4", "sheet_open"); }}>
+              Change something
+            </button>
+          </div>
+          {changedLevers.length === 0 ? (
+            <p className="muted small">Nothing changed yet. This is the plan as written.</p>
+          ) : (
+            <ul>
+              {changedLevers.map((l) => (
+                <li key={l.id} className={flash === l.id ? "flash" : ""}>
+                  <span>{l.label}</span>
+                  <span>
+                    <s className="was">{option(l.id, l.plan)?.label}</s> {option(l.id, design[l.id])?.label}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {note && <p className="budget-note">{note}</p>}
+        </div>
+
+        <section className={`pd-convo ${mode === "text" && status === "live" ? "texting" : ""}`}>
+          {mode === "voice" && status !== "idle" && status !== "ended" ? (
+            <div className="pd-voice">
+              <div className="live">
+                <span className={`orb ${speaking ? "speaking" : ""}`} aria-hidden />
+                <span>{speaking ? `${PLANNER.name} is speaking` : "Listening…"}</span>
+                <span className="timer">{mm}</span>
+                <button className="link" onClick={() => end("user")}>
+                  End
+                </button>
+              </div>
+              {lastAgent && <p className="caption agent">{lastAgent.text}</p>}
+              {lastUser && <p className="caption user">You: {lastUser.text}</p>}
+            </div>
+          ) : (
+            chatEl
+          )}
         </section>
+
+        {toast && <div className="pd-toast" role="status">{toast}</div>}
+
+        {sheet && (
+          <div className="pd-sheet-wrap" onClick={() => setSheet(false)}>
+            <div className="pd-sheet" onClick={(e) => e.stopPropagation()}>
+              <div className="pd-sheet-head">
+                <b>
+                  {budgetLeft} of {BUDGET} points left
+                </b>
+                <button className="primary small" onClick={() => setSheet(false)}>
+                  Done
+                </button>
+              </div>
+              {leversEl}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="design-wrap">
+      {headEl}
+      <div className="design-grid">
+        <aside className="plan-panel">
+          <DCPicture p={designToProfile(design)} id="design" />
+          {budgetEl}
+          {supportEl}
+          {leversEl}
+        </aside>
+        <section className="design-chat card">{chatEl}</section>
       </div>
     </div>
   );

@@ -3,7 +3,7 @@ import { BUDGET, Design, describeDesign, menuText, remaining } from "./design";
 export const PLANNER = { name: "Sam", role: "an AI planner helping residents rework a hypothetical plan" };
 
 export const PLANNER_OPENING =
-  "Hi, I'm Sam, an AI planner. On the left is the made-up plan you've just been talking about, and a budget for changing it. Let's see what you'd want it to look like. What would you change first?";
+  "Hi, I'm Sam, an AI planner. On your screen is the made-up plan you've just been talking about, and a budget for changing it. Let's see what you'd want it to look like. What would you change first?";
 
 export function plannerInstructions(opts: { brief: string; researcherNotes: string; design: Design; textMode?: boolean }) {
   return `You are ${PLANNER.name}, ${PLANNER.role}. You are talking${opts.textMode ? " by text" : " by voice"} with a local resident in Pointe Coupee Parish, Louisiana, about a HYPOTHETICAL data campus plan written for a research study. The plan and its settings are on their screen next to you. This session lasts about three minutes.
