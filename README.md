@@ -4,7 +4,9 @@ A three-stage research demo, built to run on Vercel.
 
 1. **Survey (about 5 minutes).** Demographics, a screener, 5 pictorial conjoint pairs, 9 trade-off questions and a "top worries" question.
 2. **Plan page.** A hypothetical proposal tailored to each respondent. Respondents tag sections or selected words as *trust*, *don't trust*, *worries me* or *reassures me*, and can ask questions by typing or speaking. An LLM answers in the developer's voice. Dwell time, scroll depth and expands are also logged.
-3. **Voice conversation (up to 3 minutes).** An ElevenLabs agent plays the developer's community liaison. It is briefed on everything the respondent did in stages 1 and 2 and opens with: "What worries you about this data center plan? Talk me through it." For now it runs as a text chat window; set `STUDY_STAGE3_MODE=voice` to switch to the ElevenLabs agent.
+3. **Researcher conversation (up to 3 minutes).** An ElevenLabs agent plays the developer's community liaison. It is briefed on everything the respondent did in stages 1 and 2 and opens with: "What worries you about this data center plan? Talk me through it." For now it runs as a text chat window; set `STUDY_STAGE3_MODE=voice` to switch to the ElevenLabs agent.
+
+4. **Design session with Sam, an AI planner (up to 3 minutes).** The plan sits on screen with a 10-point budget (`lib/design.ts`). Improvements cost points, downgrades give points back. The respondent or Sam can change settings; Sam uses the `update_design` client tool (voice) or ACTION lines (text). A support slider records how they feel about each version. Agent `agent_4801m9wfjp42e9g92et5dfzgr5dn`, overridable with `STUDY_PLANNER_AGENT_ID`.
 
 Every interaction is saved as one row in a Postgres `events` table, keyed by session.
 

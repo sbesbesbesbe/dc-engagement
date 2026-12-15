@@ -5,12 +5,13 @@ import Stage1 from "./Stage1";
 import Stage2 from "./Stage2";
 import Stage3 from "./Stage3";
 import Report from "./Report";
+import Stage4, { DesignResult } from "./Stage4";
 import { Stage1Answers, Signals, Stage2Summary, buildBrief, computeSignals, pickIntro, tailorBlocks } from "@/lib/profile";
 import { initTracker, track, flush } from "@/lib/track";
 import { conjointStats } from "@/lib/analysis";
 import { Block } from "@/lib/plan";
 
-type S = "intro" | "s1" | "s2" | "s3" | "report";
+type S = "intro" | "s1" | "s2" | "s3" | "s4" | "report";
 
 export default function Flow() {
   const [stage, setStage] = useState<S>("intro");
@@ -21,6 +22,7 @@ export default function Flow() {
   const [brief, setBrief] = useState("");
   const [s2sum, setS2sum] = useState<Stage2Summary | null>(null);
   const [turns, setTurns] = useState<{ role: "agent" | "user"; text: string; t: number }[]>([]);
+  const [designResult, setDesignResult] = useState<DesignResult | null>(null);
   const [VOICE_ON, setVoiceOn] = useState(false);
   useEffect(() => {
     fetch("/api/config")
@@ -74,6 +76,11 @@ export default function Flow() {
 
   function doneS3(t: { role: "agent" | "user"; text: string; t: number }[]) {
     setTurns(t);
+    setStage("s4");
+  }
+
+  function doneS4(r: DesignResult) {
+    setDesignResult(r);
     const url = process.env.NEXT_PUBLIC_COMPLETE_URL;
     if (url) {
       window.location.href = url.replace("{pid}", encodeURIComponent(pid || ""));
@@ -82,15 +89,17 @@ export default function Flow() {
     setStage("report");
   }
 
+  const researcherNotes = turns.map((t) => `${t.role === "agent" ? "Dana" : "Resident"}: ${t.text}`).join("\n").slice(-4000);
+
   return (
-    <main className={stage === "s2" || stage === "report" ? "wide" : ""}>
+    <main className={stage === "s2" || stage === "report" ? "wide" : stage === "s4" ? "widest" : ""}>
       {stage === "intro" && (
         <div className="card intro">
           <p className="eyebrow">Research study</p>
           <h1>Your views on a proposed data center in Pointe Coupee</h1>
           <p>
-            This study has three short parts and takes about 10 minutes. First, some questions about you and your views. Then you&apos;ll read
-            a proposal and tell us what you make of it. Finally, a short {VOICE_ON ? "spoken" : "chat"} conversation about the plan with an AI that plays the developer.
+            This study has four short parts and takes about 15 minutes. First, some questions about you and your views. Then you&apos;ll read
+            a proposal and tell us what you make of it. Then two short {VOICE_ON ? "spoken" : "chat"} conversations with AIs: one about what you think of the plan, and one where you rework it.
           </p>
           <p className="muted">
             Your answers are anonymous and used for research only. The proposal you will read is hypothetical: it is not a real plan, and it is set in Pointe Coupee only to make it feel concrete. {VOICE_ON ? "The last part uses your microphone if you agree; you can type instead." : ""}
@@ -109,7 +118,8 @@ export default function Flow() {
       {stage === "s1" && <Stage1 onDone={doneS1} />}
       {stage === "s2" && tailored && <Stage2 blocks={tailored.blocks} scores={tailored.scores} intro={tailored.intro} onDone={doneS2} />}
       {stage === "s3" && <Stage3 brief={brief} onDone={doneS3} />}
-      {stage === "report" && s1 && sig && <Report s1={s1} sig={sig} s2={s2sum} turns={turns} brief={brief} />}
+      {stage === "s4" && <Stage4 brief={brief} researcherNotes={researcherNotes} onDone={doneS4} />}
+      {stage === "report" && s1 && sig && <Report s1={s1} sig={sig} s2={s2sum} turns={turns} brief={brief} design={designResult} />}
     </main>
   );
 }

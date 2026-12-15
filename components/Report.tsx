@@ -7,8 +7,11 @@ import { conjointStats, chosenProfilesText } from "@/lib/analysis";
 import { ATTRIBUTES, CONCERN_OPTIONS, TRADEOFFS, levelLabel, N_TASKS, N_VARY } from "@/lib/survey";
 import { track } from "@/lib/track";
 import type { Report as ReportT } from "@/app/api/report/route";
+import type { DesignResult } from "./Stage4";
+import { LEVERS, BUDGET, option, remaining, designToProfile } from "@/lib/design";
 
 type Turn = { role: "agent" | "user"; text: string; t: number };
+const SUPPORT_LABELS = ["Strongly oppose", "Oppose", "Lean oppose", "Unsure", "Lean support", "Support", "Strongly support"];
 
 export default function Report({
   s1,
@@ -16,12 +19,14 @@ export default function Report({
   s2,
   turns,
   brief,
+  design,
 }: {
   s1: Stage1Answers;
   sig: Signals;
   s2: Stage2Summary | null;
   turns: Turn[];
   brief: string;
+  design: DesignResult | null;
 }) {
   const stats = useMemo(() => conjointStats(s1), [s1]);
   const [report, setReport] = useState<ReportT | null>(null);
@@ -40,6 +45,22 @@ export default function Report({
       conjoint_attribute_importance: stats.attrs.map((a) => ({ attribute: a.label, importance: Math.round(a.importance * 100) / 100, preferred_level: a.preferred })),
       plan_page: s2,
       conversation: turns.map((t) => `${t.role === "agent" ? "Researcher" : "Respondent"}: ${t.text}`).join("\n"),
+      design_session: design
+        ? {
+            final_design: LEVERS.map((l) => ({ setting: l.label, plan: option(l.id, l.plan)?.label, final: option(l.id, design.final[l.id])?.label })),
+            points_left: remaining(design.final),
+            budget: BUDGET,
+            changes_in_order: design.changes.map((c) => ({
+              by: c.by,
+              setting: LEVERS.find((l) => l.id === c.lever)?.label,
+              from: option(c.lever, c.from)?.label,
+              to: option(c.lever, c.to)?.label,
+              seconds_in: c.t,
+            })),
+            support_slider: design.support.map((p) => ({ seconds_in: p.t, value: SUPPORT_LABELS[p.value] })),
+            planner_conversation: design.turns.map((t) => `${t.role === "agent" ? "Planner" : "Respondent"}: ${t.text}`).join("\n"),
+          }
+        : null,
     };
     fetch("/api/report", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })
       .then((r) => r.json())
@@ -193,6 +214,56 @@ export default function Report({
           </>
         )}
       </section>
+
+      {design && (
+        <section className="card">
+          <h2>4. What they would trade</h2>
+          <div className="two-col">
+            <div>
+              <p className="lbl">Their reworked plan</p>
+              <DCPicture p={designToProfile(design.final)} id="final-design" />
+              <p className="small">
+                {remaining(design.final)} of {BUDGET} points left · {design.changes.length} changes ({design.changes.filter((c) => c.by === "resident").length}{" "}
+                by them, {design.changes.filter((c) => c.by === "planner").length} by the planner)
+              </p>
+            </div>
+            <div>
+              <p className="lbl">Changed from the plan</p>
+              <dl className="ideal">
+                {LEVERS.filter((l) => design.final[l.id] !== l.plan).map((l) => (
+                  <div key={l.id}>
+                    <dt>{l.label}</dt>
+                    <dd>
+                      <s className="was">{option(l.id, l.plan)?.label}</s> {option(l.id, design.final[l.id])?.label}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              {design.support.length > 0 && (
+                <>
+                  <p className="lbl" style={{ marginTop: 12 }}>Support as the plan changed</p>
+                  <div className="spark">
+                    {design.support.map((p, i) => (
+                      <span key={i} title={`${SUPPORT_LABELS[p.value]} at ${p.t}s`} style={{ height: `${12 + p.value * 9}px` }} className={p.value >= 4 ? "pos" : p.value <= 2 ? "neg" : ""} />
+                    ))}
+                  </div>
+                  <p className="small muted">
+                    From {SUPPORT_LABELS[design.support[0].value].toLowerCase()} to {SUPPORT_LABELS[design.support[design.support.length - 1].value].toLowerCase()}
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
+          {report?.design && <p className="analysis">{report.design}</p>}
+        </section>
+      )}
+
+      {report?.triangulation && (
+        <section className="card">
+          <h2>Do the three reads agree?</h2>
+          <p className="analysis">{report.triangulation}</p>
+        </section>
+      )}
 
       {report?.overall && (
         <section className="card overall-card">

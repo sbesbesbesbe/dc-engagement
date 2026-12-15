@@ -1,12 +1,12 @@
-import { NextResponse } from "next/server";
-import { stage3Voice, elevenAgentId, elevenApiKey } from "@/lib/config";
+import { NextRequest, NextResponse } from "next/server";
+import { stage3Voice, elevenAgentId, elevenApiKey, plannerAgentId } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
 
 // Tells the client whether Stage 3 runs as voice or text. For voice, returns a
 // signed URL (private agent, key stays on the server) or the agent id (public agent).
-export async function GET() {
-  const agentId = elevenAgentId();
+export async function GET(req: NextRequest) {
+  const agentId = req.nextUrl.searchParams.get("agent") === "planner" ? plannerAgentId() : elevenAgentId();
   if (!stage3Voice() || !agentId) return NextResponse.json({ mode: "text" });
   const key = elevenApiKey();
   if (!key) return NextResponse.json({ mode: "voice", agentId });

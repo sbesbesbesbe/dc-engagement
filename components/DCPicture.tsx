@@ -6,6 +6,8 @@ import { Profile } from "@/lib/survey";
 const DIST: Record<string, { s: number; base: number }> = {
   quarter_mile: { s: 1, base: 206 },
   one_mile: { s: 0.62, base: 182 },
+  two_miles: { s: 0.54, base: 174 },
+  five_miles: { s: 0.4, base: 164 },
   three_miles: { s: 0.48, base: 168 },
   ten_miles: { s: 0.3, base: 158 },
 };

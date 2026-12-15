@@ -10,3 +10,8 @@ export function elevenAgentId() {
 export function elevenApiKey() {
   return (process.env.STUDY_ELEVENLABS_API_KEY || process.env.ELEVENLABS_API_KEY || "").trim();
 }
+
+// The planner agent (Stage 4). Defaults to the agent created for this study.
+export function plannerAgentId() {
+  return (process.env.STUDY_PLANNER_AGENT_ID || "agent_4801m9wfjp42e9g92et5dfzgr5dn").trim();
+}

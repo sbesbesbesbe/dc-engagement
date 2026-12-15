@@ -14,6 +14,8 @@ export type Report = {
   value_ladder: string;
   open_to: string[];
   immovable_on: string[];
+  design?: string;
+  triangulation?: string;
   overall: string;
 };
 
@@ -22,7 +24,7 @@ export async function POST(req: NextRequest) {
   const body = await req.json();
   const input = JSON.stringify(body).slice(0, 60000);
 
-  const instructions = `You are a senior opinion researcher at a polling and strategy firm, writing a short individual-level read of one respondent from a pilot study on a proposed data center in Pointe Coupee Parish, Louisiana. The study had three parts: a survey with an 8-pair partial-profile pictorial conjoint (each pair differed on 4 of 11 attributes) and trade-off questions; an interactive plan page where they could click phrases, say whether they believed them, record whether they felt worried or reassured, and ask questions; and a short conversation with an AI researcher.
+  const instructions = `You are a senior opinion researcher at a polling and strategy firm, writing a short individual-level read of one respondent from a pilot study on a proposed data center in Pointe Coupee Parish, Louisiana. The study had three parts: a survey with an 8-pair partial-profile pictorial conjoint (each pair differed on 4 of 11 attributes) and trade-off questions; an interactive plan page where they could click phrases, say whether they believed them, record whether they felt worried or reassured, and ask questions; a short value-laddering conversation with an AI researcher; and a design session where they reworked the plan with an AI planner within a points budget (improvements cost points, downgrades give points back), moving a support slider as they went.
 
 Write for a client who wants to see what this kind of study can tell them about one person. Be specific and evidence-led: cite what they chose, clicked, said and asked. Distinguish clearly between strong signals and weak ones. With only 8 conjoint pairs, treat conjoint reads as indicative, and say so once. Do not overclaim. Use British English. Do not use em dashes. Write in plain, punchy prose, journalist style.
 
@@ -37,6 +39,8 @@ Return ONLY a JSON object with these keys:
 - "value_ladder": one line showing the chain from surface concern to underlying value, in the form "surface concern → why it matters → underlying value", using their own words where possible.
 - "open_to": up to 3 short phrases for arguments or features they seemed open to.
 - "immovable_on": up to 3 short phrases for concerns nothing seemed to shift.
+- "design": 2 to 4 sentences on the design session: where they spent their budget, what they gave up, which changes moved the support slider and which did not, and what they said they would still need. If there was no design session, say so.
+- "triangulation": 2 to 4 sentences comparing the three reads: what their conjoint choices implied, what the researcher conversation found underneath, and what they actually traded in the design session. Say plainly where these agree and where they conflict, and what the conflict suggests.
 - "overall": a 3 to 5 sentence thematic synthesis pulling the three parts together around the underlying value, saying which arguments touch it and which don't, and ending with what this means for how you would talk to someone like them.`;
 
   const raw = await llm(instructions, [{ role: "user", content: `Respondent data (JSON):\n${input}` }], 2000);

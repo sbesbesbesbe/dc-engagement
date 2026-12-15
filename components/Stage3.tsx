@@ -174,7 +174,7 @@ export default function Stage3({ brief, onDone }: { brief: string; onDone: (turn
 
   return (
     <div className="card">
-      <p className="eyebrow">Last step</p>
+      <p className="eyebrow">Conversation 1 of 2</p>
       <h2>A short conversation with {RESEARCHER.name}</h2>
       <p className="muted">
         {RESEARCHER.name} is an AI researcher. She doesn&apos;t work for any developer, and the plan you read is hypothetical. She wants to hear what you think of it, in your own words.{" "}
