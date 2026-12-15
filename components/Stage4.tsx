@@ -18,7 +18,7 @@ const SUPPORT = ["Strongly oppose", "Oppose", "Lean oppose", "Unsure", "Lean sup
 export type Turn = { role: "agent" | "user"; text: string; t: number };
 export type DesignChange = { t: number; by: "resident" | "planner"; lever: string; from: string; to: string; left: number; support: number | null };
 export type SupportPoint = { t: number; value: number; design: Design };
-export type DesignResult = { turns: Turn[]; changes: DesignChange[]; support: SupportPoint[]; final: Design };
+export type DesignResult = { turns: Turn[]; changes: DesignChange[]; support: SupportPoint[]; final: Design; how?: "conversation" | "self_serve" };
 
 export default function Stage4({ brief, researcherNotes, onDone }: { brief: string; researcherNotes: string; onDone: (r: DesignResult) => void }) {
   const [design, setDesign] = useState<Design>(PLAN_DESIGN);
@@ -256,8 +256,8 @@ export default function Stage4({ brief, researcherNotes, onDone }: { brief: stri
     }
   }
 
-  function finish() {
-    const result: DesignResult = { turns, changes, support: supportLog, final: designRef.current };
+  function finish(how: "conversation" | "self_serve" = "conversation") {
+    const result: DesignResult = { turns, changes, support: supportLog, final: designRef.current, how };
     track("s4", "stage4_complete", null, result);
     flush();
     onDone(result);
@@ -273,7 +273,7 @@ export default function Stage4({ brief, researcherNotes, onDone }: { brief: stri
         <h2>Rework the plan with {PLANNER.name}</h2>
         <p className="muted">
           {PLANNER.name} is an AI planner, not a developer. You have {BUDGET} points to change the plan: improvements cost points, and some
-          downgrades give points back. Change things yourself, or ask {PLANNER.name}. Move the slider whenever your view changes.
+          downgrades give points back. Talk it through with {PLANNER.name}, or just change things yourself and finish. Move the slider whenever your view changes.
         </p>
       </div>
   );
@@ -353,6 +353,12 @@ export default function Stage4({ brief, researcherNotes, onDone }: { brief: stri
               <button className="link" onClick={() => setMode("text")}>
                 I&apos;d rather type
               </button>
+              <div className="skip-talk">
+                <span className="muted small">Or skip the conversation: adjust the plan yourself, set the slider, then</span>
+                <button className="opt" onClick={() => finish("self_serve")}>
+                  Finish without talking
+                </button>
+              </div>
             </div>
           )}
           {status === "idle" && mode === "text" && (
@@ -360,6 +366,12 @@ export default function Stage4({ brief, researcherNotes, onDone }: { brief: stri
               <button className="primary big" onClick={startText}>
                 Start with {PLANNER.name}
               </button>
+              <div className="skip-talk">
+                <span className="muted small">Or skip the conversation: adjust the plan yourself, set the slider, then</span>
+                <button className="opt" onClick={() => finish("self_serve")}>
+                  Finish without talking
+                </button>
+              </div>
             </div>
           )}
           {status === "connecting" && <p>Connecting…</p>}
@@ -409,7 +421,7 @@ export default function Stage4({ brief, researcherNotes, onDone }: { brief: stri
           {err && <p className="error">{err}</p>}
           {status === "ended" && (
             <div className="nav">
-              <button className="primary" onClick={finish}>
+              <button className="primary" onClick={() => finish("conversation")}>
                 Finish
               </button>
             </div>

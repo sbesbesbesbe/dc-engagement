@@ -39,7 +39,7 @@ Return ONLY a JSON object with these keys:
 - "value_ladder": one line showing the chain from surface concern to underlying value, in the form "surface concern → why it matters → underlying value", using their own words where possible.
 - "open_to": up to 3 short phrases for arguments or features they seemed open to.
 - "immovable_on": up to 3 short phrases for concerns nothing seemed to shift.
-- "design": 2 to 4 sentences on the design session: where they spent their budget, what they gave up, which changes moved the support slider and which did not, and what they said they would still need. If there was no design session, say so.
+- "design": 2 to 4 sentences on the design session: where they spent their budget, what they gave up, which changes moved the support slider and which did not, and what they said they would still need. If they adjusted the plan alone without the planner, analyse their choices and slider movements on their own. If there was no design session, say so.
 - "triangulation": 2 to 4 sentences comparing the three reads: what their conjoint choices implied, what the researcher conversation found underneath, and what they actually traded in the design session. Say plainly where these agree and where they conflict, and what the conflict suggests.
 - "overall": a 3 to 5 sentence thematic synthesis pulling the three parts together around the underlying value, saying which arguments touch it and which don't, and ending with what this means for how you would talk to someone like them.`;
 

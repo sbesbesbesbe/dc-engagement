@@ -60,6 +60,7 @@ export default function Report({
               seconds_in: c.t,
             })),
             support_slider: design.support.map((p) => ({ seconds_in: p.t, value: SUPPORT_LABELS[p.value] })),
+            mode: design.how === "self_serve" ? "adjusted the plan alone, without talking to the planner" : "worked with the planner",
             planner_conversation: design.turns.map((t) => `${t.role === "agent" ? "Planner" : "Respondent"}: ${t.text}`).join("\n"),
           }
         : null,
@@ -234,6 +235,7 @@ export default function Report({
               <p className="small">
                 {remaining(design.final)} of {BUDGET} points left · {design.changes.length} changes ({design.changes.filter((c) => c.by === "resident").length}{" "}
                 by them, {design.changes.filter((c) => c.by === "planner").length} by the planner)
+                {design.how === "self_serve" ? " · skipped the conversation" : ""}
               </p>
             </div>
             <div>
